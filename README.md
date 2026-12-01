@@ -65,3 +65,9 @@ bash scripts/build-app.sh --debug
 The smoke test needs a logged-in graphical macOS session. It creates and closes actual overlay windows, verifies input modes and drawing/session cleanup, then exits. Hardware-specific release checks and verification evidence live in the [native test plan](docs/testing/native-macos.md).
 
 [Architecture and migration documentation](docs/index.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+
+## Donations and support
+
+If Cursor Highlight helps with your presentations, teaching or screen sharing, **please start by giving the project a [Star on GitHub](https://github.com/Hazyzh/cursor-highlight)**. It helps more people discover the app and encourages continued development.
+
+Sharing the project, reporting issues and contributing improvements are also welcome. Thank you for your support!

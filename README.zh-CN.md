@@ -65,3 +65,9 @@ bash scripts/build-app.sh --debug
 冒烟测试需要已登录的 macOS 图形会话，会创建并关闭实际覆盖窗口，验证输入模式及绘图与会话清理，然后退出。硬件相关的发布检查与验证记录见 [原生测试计划](docs/testing/native-macos.md)。
 
 [架构文档](docs/index.md) · [贡献指南](CONTRIBUTING.md) · [MIT 许可证](LICENSE)
+
+## 捐赠与支持
+
+如果 Cursor Highlight 对你的演示、教学或屏幕共享有帮助，**请先帮忙点一个 [Star ⭐](https://github.com/Hazyzh/cursor-highlight)**。让更多人发现这个项目，也是持续维护和改进的动力。
+
+欢迎分享给有需要的朋友、反馈问题或贡献代码。感谢你的每一份支持！
