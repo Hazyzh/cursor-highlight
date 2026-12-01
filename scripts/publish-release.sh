@@ -13,9 +13,11 @@ EXPECTED="$(shasum -a 256 "$ARTIFACT_DIR/$ASSET" | cut -d ' ' -f 1)  $ASSET"
 NOTES="$(mktemp)"
 trap 'rm -f "$NOTES"' EXIT
 cat > "$NOTES" <<EOF
-Native Cursor Highlight for macOS 13 or later. One Universal app supports Apple Silicon (arm64) and Intel (x86_64).
+Native Cursor Highlight for **macOS 13 or later**.
 
-Download **$ASSET**, unzip it and move **Cursor Highlight.app** into Applications. The accompanying SHA-256 file verifies download integrity.
+**Download only $ASSET. One ZIP supports both Apple Silicon (M-series, arm64) and Intel (x86_64) Macs.** macOS automatically runs the matching architecture; you do not need to choose a chip-specific download.
+
+Unzip it and move **Cursor Highlight.app** into Applications. The accompanying **$ASSET.sha256** file is an optional download-integrity checksum, not an installer; it is not required to install the app.
 
 This build uses **ad-hoc signing**. It is **not Developer ID signed or notarized by Apple**. After attempting to open the app, macOS may require you to approve this specific app in **System Settings → Privacy & Security → Open Anyway**. Only do this if you trust this release; managed Macs may prohibit overrides. See [Apple's instructions](https://support.apple.com/en-us/102445). Do not disable Gatekeeper globally.
 

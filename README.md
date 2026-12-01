@@ -12,7 +12,15 @@ A native macOS menu-bar app that helps people follow your cursor during screen s
 
 ![Original interaction demo](readmeStatic/cursor_highlight_demo.gif)
 
-The demo shows the previous Electron version. Its complete source is preserved on [`codex/init`](https://github.com/Hazyzh/cursor-highlight/tree/codex/init). The native migration is tracked in [#17](https://github.com/Hazyzh/cursor-highlight/issues/17); existing published releases may still contain the Electron application.
+The demo shows the previous Electron version. Its complete source is preserved on [`codex/init`](https://github.com/Hazyzh/cursor-highlight/tree/codex/init). The native migration is tracked in [#17](https://github.com/Hazyzh/cursor-highlight/issues/17); older v1.x releases contain the Electron application.
+
+## Download
+
+Open the [latest release](https://github.com/Hazyzh/cursor-highlight/releases/latest) and download **`CursorHighlight-<version>-macOS-universal.zip`**.
+
+**One ZIP supports both Apple Silicon (M-series, arm64) and Intel (x86_64) Macs.** macOS automatically runs the matching architecture; you do not need to choose a chip-specific download. Requires **macOS 13 or later**. Unzip it and move **Cursor Highlight.app** into Applications.
+
+The `.zip.sha256` file is an optional download-integrity checksum, not an installer. You only need the ZIP to install the app. Release builds are ad-hoc signed and not notarized; see the [first-open instructions](CONTRIBUTING.md#tag-triggered-github-releases-no-paid-apple-account).
 
 ## Build and open
 
