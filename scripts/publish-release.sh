@@ -13,6 +13,20 @@ EXPECTED="$(shasum -a 256 "$ARTIFACT_DIR/$ASSET" | cut -d ' ' -f 1)  $ASSET"
 NOTES="$(mktemp)"
 trap 'rm -f "$NOTES"' EXIT
 cat > "$NOTES" <<EOF
+## 中文说明
+
+原生 macOS 鼠标高亮与屏幕标注工具，支持 **macOS 13 或更新版本**。
+
+**只需下载 ${ASSET}，一个 ZIP 安装包同时支持 Apple 芯片（M 系列、arm64）和 Intel（x86_64）Mac。** macOS 会自动选择对应架构，无需区分下载版本。
+
+解压后，将 **Cursor Highlight.app** 拖入“应用程序”文件夹。**$ASSET.sha256** 是可选的下载完整性校验文件，不是安装包，安装应用无需下载它。
+
+此版本采用 **ad-hoc 临时签名**，**未经 Apple Developer ID 签名或 Apple 公证**。首次尝试打开后，macOS 可能要求你在“**系统设置 → 隐私与安全性 → 仍要打开**”中允许此应用。请仅在信任该版本时操作；受组织管理的 Mac 可能不允许手动放行。详见 [Apple 打开应用说明](https://support.apple.com/zh-cn/102445)，无需全局关闭 Gatekeeper。
+
+应用内的 **Check for Updates（检查更新）** 会在发现较新的稳定版本时提示并打开 GitHub Releases；下载和替换应用仍需手动完成。
+
+## English
+
 Native Cursor Highlight for **macOS 13 or later**.
 
 **Download only $ASSET. One ZIP supports both Apple Silicon (M-series, arm64) and Intel (x86_64) Macs.** macOS automatically runs the matching architecture; you do not need to choose a chip-specific download.
