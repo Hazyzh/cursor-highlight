@@ -1,0 +1,87 @@
+name: Native macOS
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-macos-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Test (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: swift --version
+      - name: Validate release tag
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: python3 scripts/release-version.py "$RELEASE_TAG"
+      - name: Test release tooling
+        run: python3 -m unittest discover -s Tests/ReleasePipeline -v
+      - name: Test core behavior
+        run: swift test
+
+  build:
+    needs: verify
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build and package universal app
+        env:
+          BUILD_REF: ${{ github.ref }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if [[ "$BUILD_REF" == refs/tags/* ]]; then
+            bash scripts/package-release.sh "$RELEASE_TAG"
+          else
+            bash scripts/build-app.sh --universal
+            lipo 'app_output/native/Cursor Highlight.app/Contents/MacOS/CursorHighlight' -verify_arch arm64 x86_64
+            ditto -c -k --keepParent 'app_output/native/Cursor Highlight.app' app_output/native/CursorHighlight-development.zip
+          fi
+      - uses: actions/upload-artifact@v6
+        with:
+          name: CursorHighlight-universal
+          path: |
+            app_output/native/*.zip
+            app_output/native/*.sha256
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: CursorHighlight-universal
+          path: release-artifacts
+      - name: Publish complete release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: bash scripts/publish-release.sh "$RELEASE_TAG" release-artifacts

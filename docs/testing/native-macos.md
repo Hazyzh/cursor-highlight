@@ -1,0 +1,63 @@
+---
+type: test-plan
+title: Native macOS verification
+description: Automated evidence, platform acceptance checks and release readiness.
+owner: Harry Hou
+status: proposed
+---
+
+## Automated checks
+
+Run `swift test` for geometry, topmost hit testing, edits, degenerate shapes, coordinate conversion, session cleanup, preferences and numerical release comparisons. Build the app with `bash scripts/build-app.sh`. In a logged-in graphical session, run the bundled executable with `--smoke-test`; it checks actual display-window creation, click-through flags, annotation drawing and session cleanup. This is not a substitute for physical input tests.
+
+Run `bash -n scripts/*.sh`, `plutil -lint Resources/Info.plist`, and `codesign --verify --strict 'app_output/native/Cursor Highlight.app'` for packaging checks. `lipo <executable> -verify_arch arm64 x86_64` checks a universal build's executable slices; each slice still needs launch testing on its architecture.
+
+For owned-view rendering evidence, add `--snapshot-directory /absolute/output/path` to `--smoke-test`. This renders the overlay, annotation toolbar, collapsed icon and settings into PNGs without capturing the user's screen. Review these in addition to real input behavior. The smoke test also checks actual control-window visibility, collapse/expand preserving a drawing, mode resume and a new controller reloading the saved active mode.
+
+## Manual acceptance
+
+The smoke test checks trail mode/option visibility, perceptible strokes during representative movement and complete disappearance after stopping. It asserts that the renderer contains stroke layers only, without image markers or repeating animations. Confirm that source and linked executable imports contain no native-cursor hiding or non-public WindowServer calls. Owned-view PNGs include a reference arrow for scale, without capturing the desktop.
+
+- [ ] Launch from Finder: one menu-bar item, no unwanted Dock icon, no automatic login registration. Close the last window and confirm the app stays running.
+- [ ] Cursor trail: in Highlight, move/click/type in Finder, browser and text fields while those apps keep focus. Check that native arrow/text/resize cursors remain intact and the existing blue trail follows movement. On stopping, the trail fades fully with no light, marker or diffusion left behind. Review dark/light backgrounds, screen edges, the trail toggle and Reduce Motion. Disable the trail, switch to Annotate, stop, sleep/wake, lock/unlock and quit; confirm cleanup without changing the native cursor.
+- [ ] Highlight: move across displays, click/type/scroll in another app without losing focus, Option-scroll to clamp radius, and Escape/Option-X to end the session.
+- [ ] Annotation: draw each tool/color/width, reverse drags, overlapping shapes, click selection, move, resize through/crossing the opposite edge, delete, paste image, clear and switch active modes. Release drags outside the originating display and over the toolbar without getting stuck.
+- [ ] Click the edges of enlarged tool/color tiles and confirm selection rather than window dragging. Check Command-Z and Shift-Command-Z after strokes, moves, resizing, paste, deletion and Clear; also check with toolbar focus, while a stroke is in progress and with the toolbar collapsed. Unrelated apps must keep their own undo behavior.
+- [ ] End session: drawings/images disappear, event monitoring and animations stop, prior app focus is restored when appropriate; start another session without stale content.
+- [ ] Select Annotate, end with Escape, resume with Option-X and confirm Annotate returns. Relaunch, start from Settings/menu and check the same choice. Repeat for Highlight; upgrading old preferences must preserve the existing radius/tool/color.
+- [ ] Collapse controls: only the small lower-right icon remains; hover brightens it and clicking restores the prior panel position without losing drawings or mode. Repeat via the menu's Show Controls command, after relaunch and after a display change. Stopping removes both control windows.
+- [ ] Open settings, resize/opacity/animation controls, relaunch and confirm preferences. Enable/disable login startup, including approval-required and failed-registration states. Verify actual behavior at the next login.
+- [ ] Occupy Option-X / Option-A in another process before launch and check visible conflict feedback plus menu-bar fallback. Escape ownership is released when off. Verify Escape while an unrelated app is focused during an active session.
+- [ ] Two or more monitors: negative origins, vertical arrangement, mixed scaling, moving the menu-bar/primary display, hot-plug and resolution changes. Check Retina sharpness, shape positions and toolbar placement.
+- [ ] Fullscreen third-party applications, multiple Spaces, Mission Control, sleep/wake and display sleep. Check toolbar/overlay layering, focus and cleanup. Recheck when macOS changes window-management behavior.
+- [ ] Clipboard absent, unsupported contents, oversized image; repeated image paste/clear has bounded retained resources. Denied system login changes and update failures show useful feedback.
+- [ ] Update check: offline, non-200 response, invalid JSON/version, equal/older release and newer release. No download/install happens without navigating to Releases.
+- [ ] VoiceOver labels and keyboard interaction for toolbar/settings; light/dark appearances and increased display scaling.
+
+## Performance comparison
+
+Use the same machine, resolution/scaling and measurement duration for native and `codex/init`. Record app/installed size, memory footprint and CPU in Activity Monitor or Instruments for: menu-bar idle; spotlight tracking with ring disabled; static cursor with ring animation; many annotations; repeated open/close and image paste/clear. Do not compare a debug native build with a release Electron build. Attach measurements to #17 before claiming an improvement. Check that idle/off has no tracking timer and unchanged cursor positions do not redraw annotations.
+
+## Release gate and evidence
+
+### Local implementation evidence
+
+On the Intel development workstation, Swift 6.2.3 compiled the application in Swift 6 language mode. All 43 core tests passed, including gesture-based undo/redo, cursor-trail expiry/distance bounds, history bounds, rebasing history on display changes, migration of older preference data and restoring the selected mode/collapsed controls. A universal release bundle was built; `lipo` verified both arm64 and x86_64, `vtool` reported macOS 13.0 as each slice's minimum, and strict ad-hoc signature verification passed. The bundled release executable passed the AppKit smoke test, including annotation undo/redo, actual collapsed/expanded window visibility, preserving drawings while collapsing, saved-mode reload, owned-view rendering and session cleanup. Toolbar/compact-icon/settings/overlay PNGs were inspected for layout. This does not verify physical mouse/keyboard delivery or Apple Silicon execution.
+
+Native-cursor replacement and its private WindowServer adapter have been removed; only the fading trail remains. The previous background hide/show probe is retired; it is not a verification requirement for the current design. Cursor-trail expiry and legacy effect preference migration are covered by core tests; trail visibility, cleanup and the absence of stationary light layers are exercised by the window smoke test.
+
+The workstation's Command Line Tools installation contains stale private ManifestAPI interfaces, a duplicate SwiftBridging module map and incomplete test-framework search configuration. Local validation used temporary copies/VFS overlays and explicit test-framework flags; no system toolchain files were changed. Standard build commands require a consistent development installation, preferably full Xcode as described in CONTRIBUTING. These temporary validation settings are not application dependencies.
+
+The checked-in checklist is intentionally unmarked until observed on the relevant hardware. Development builds and source tests alone do not prove mixed-DPI, fullscreen, login startup, Intel/Apple Silicon runtime parity, performance improvements or Gatekeeper acceptance.
+
+For the current ad-hoc release route, verify the tag-stamped bundle versions, both architectures, strict signature integrity and archive checksum, then test a downloaded archive on a separate machine and document any per-app Gatekeeper approval. Developer ID signing/notarization is an optional future route, not a prerequisite for these GitHub Releases. Follow [distribution instructions](../../CONTRIBUTING.md). Keep #17 open until the remaining acceptance evidence is attached and reviewed.
+
+## Release pipeline checks
+
+Run `python3 -m unittest discover -s Tests/ReleasePipeline -v` for stable-tag validation, bundle metadata preservation and publication ordering/failure behavior using a local fake GitHub CLI. Test `scripts/package-release.sh` with an isolated `APP_OUTPUT_DIR`; inspect the archived app's versions, signature and Universal slices, and verify its checksum. This local check must not call the publisher or create a Git tag.
+
+Workflow validation and local packaging do not prove a hosted Actions run or a live GitHub publication. The first real tag push must confirm both runner jobs, artifact transfer, token permissions and final Release assets. Follow [the runbook](../../CONTRIBUTING.md#tag-triggered-github-releases-no-paid-apple-account) for tag ordering and draft retry behavior.
+
+## Verification
+
+Automated commands above plus manual evidence attached to [#17](https://github.com/Hazyzh/cursor-highlight/issues/17). Review focus is input ownership, display coordinates, monitor cleanup and signed distribution. Rollback uses `codex/init` as described in [ADR-0001](../adr/0001-native-macos.md).

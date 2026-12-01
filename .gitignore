@@ -10,6 +10,12 @@ lerna-debug.log*
 node_modules
 dist
 app_output
+.build/
+.swiftpm/
+__pycache__/
+*.py[cod]
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
 dist-ssr
 *.local
 
