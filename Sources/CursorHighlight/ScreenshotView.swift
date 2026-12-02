@@ -25,6 +25,12 @@ final class ScreenshotView: NSView, NSTextViewDelegate {
     private var color: BrushColor = .red
     private var lineWidth: Double = 4
     private let renderer: AnnotationRenderer
+    private let outputPasteboard: NSPasteboard
+    private let frameEnabled: Bool
+    private let windowTargets: [ScreenshotWindowTarget]
+    private var hoveredWindow: ScreenshotWindowTarget?
+    private var pendingStart: Point?
+    private var pendingWindow: ScreenshotWindowTarget?
     private let toolbar = ScreenshotToolbar()
     private var toolButtons: [Tool: NSButton] = [:]
     private var colorButtons: [BrushColor: NSButton] = [:]
@@ -40,11 +46,16 @@ final class ScreenshotView: NSView, NSTextViewDelegate {
     var onCancel: (() -> Void)?
     var onCopy: (() -> Void)?
     override var acceptsFirstResponder: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     var canUndoAnnotation: Bool { textEditor?.undoManager?.canUndo ?? document.canUndo }
     var canRedoAnnotation: Bool { textEditor?.undoManager?.canRedo ?? document.canRedo }
 
-    init(frame: NSRect, image: CGImage) {
+    init(frame: NSRect, image: CGImage, pasteboard: NSPasteboard? = nil, frameEnabled: Bool = false,
+         windowTargets: [ScreenshotWindowTarget] = []) {
         self.image = image
+        outputPasteboard = pasteboard ?? .general
+        self.frameEnabled = frameEnabled
+        self.windowTargets = windowTargets
         renderer = AnnotationRenderer(mosaicSource: image, canvasSize: frame.size)
         selection = ScreenshotSelection(width: frame.width, height: frame.height)
         super.init(frame: frame)
@@ -57,6 +68,8 @@ final class ScreenshotView: NSView, NSTextViewDelegate {
         document.reset()
         selection = ScreenshotSelection(width: bounds.width, height: bounds.height)
         selecting = false; drawing = false
+        pendingStart = nil; pendingWindow = nil; hoveredWindow = nil
+        tool = .select
         lastDrawingPoint = nil
         updateControls()
     }
@@ -72,14 +85,14 @@ final class ScreenshotView: NSView, NSTextViewDelegate {
         }
         let mask = CGMutablePath()
         mask.addRect(bounds)
-        if let region = selection.region { mask.addRect(region.rect) }
+        if let rect = selection.region?.rect ?? hoveredWindow?.frame { mask.addPath(selectionOutline(for: rect)) }
         context.addPath(mask)
         context.setFillColor(NSColor.black.withAlphaComponent(0.48).cgColor)
         context.drawPath(using: .eoFill)
         if let region = selection.region {
-            context.setStrokeColor(NSColor.systemBlue.cgColor)
+            drawSelectionOutline(region.rect, locked: true, in: context)
+            context.setStrokeColor(NSColor(srgbRed: 0.38, green: 0.75, blue: 1, alpha: 1).cgColor)
             context.setLineWidth(1)
-            context.stroke(region.rect.insetBy(dx: -0.5, dy: -0.5))
             context.setFillColor(NSColor.white.cgColor)
             for handle in selection.handles {
                 let rect = CGRect(x: handle.x - 3, y: handle.y - 3, width: 6, height: 6)
@@ -102,12 +115,54 @@ final class ScreenshotView: NSView, NSTextViewDelegate {
             let label = "\(Int(size?.width ?? 0)) × \(Int(size?.height ?? 0)) px"
             drawLabel(label, at: NSPoint(x: region.min.x, y: min(bounds.maxY - 28, region.max.y + 8)))
         } else {
-            drawLabel("Drag to capture · Esc to cancel", at: NSPoint(x: max(12, bounds.midX - 150), y: bounds.midY))
+            if let target = hoveredWindow {
+                context.setFillColor(NSColor.white.withAlphaComponent(0.08).cgColor)
+                context.addPath(selectionOutline(for: target.frame))
+                context.fillPath()
+                drawSelectionOutline(target.frame, locked: false, in: context)
+                if let size = windowSelection(target.frame).pixelCrop(imageWidth: image.width, imageHeight: image.height) {
+                    drawLabel("\(Int(size.width)) × \(Int(size.height)) px", at: NSPoint(x: target.frame.minX, y: target.frame.maxY + 8))
+                }
+            }
+            let hint = "Click a window · Drag to select · Esc to cancel"
+            drawLabel(hint, at: NSPoint(x: max(12, bounds.midX - 180), y: 24))
         }
+    }
+
+    /// Presentation only: rounded corners and outer glow never affect the rectangular pixel crop.
+    private func selectionOutline(for rect: NSRect) -> CGPath {
+        let radius = max(0, min(6, min(rect.width, rect.height) / 4))
+        return CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+    }
+
+    private func drawSelectionOutline(_ rect: NSRect, locked: Bool, in context: CGContext) {
+        let path = selectionOutline(for: rect)
+        let blue = NSColor(srgbRed: 0.38, green: 0.75, blue: 1, alpha: 1)
+        context.saveGState()
+        // Keep the glow outside the image, including around the softly rounded corners.
+        context.addRect(bounds.insetBy(dx: -24, dy: -24))
+        context.addPath(path)
+        context.clip(using: .evenOdd)
+        context.setShadow(offset: .zero, blur: locked ? 10 : 8,
+                          color: blue.withAlphaComponent(locked ? 0.85 : 0.65).cgColor)
+        context.setStrokeColor(blue.withAlphaComponent(locked ? 0.85 : 0.7).cgColor)
+        context.setLineWidth(locked ? 2 : 1.5)
+        context.addPath(path)
+        context.strokePath()
+        context.restoreGState()
+
+        context.saveGState()
+        context.setStrokeColor(blue.withAlphaComponent(locked ? 1 : 0.9).cgColor)
+        context.setLineWidth(locked ? 1.5 : 1)
+        context.addPath(path)
+        context.strokePath()
+        context.restoreGState()
     }
 
     private func drawLabel(_ string: String, at point: NSPoint) {
         let text = NSAttributedString(string: string, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium), .foregroundColor: NSColor.white])
+        let point = NSPoint(x: max(8, min(bounds.maxX - text.size().width - 8, point.x)),
+                            y: max(8, min(bounds.maxY - text.size().height - 8, point.y)))
         let rect = NSRect(origin: point, size: text.size()).insetBy(dx: -7, dy: -4)
         NSColor.black.withAlphaComponent(0.8).setFill()
         NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
@@ -117,8 +172,28 @@ final class ScreenshotView: NSView, NSTextViewDelegate {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let tracking { removeTrackingArea(tracking) }
-        let area = NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect, .cursorUpdate], owner: self)
+        let area = NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect, .cursorUpdate, .mouseMoved, .mouseEnteredAndExited], owner: self)
         addTrackingArea(area); tracking = area
+    }
+    func refreshWindowHover() {
+        guard let window else { return }
+        updateWindowHover(at: convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil))
+    }
+    private func updateWindowHover(at point: NSPoint) {
+        guard selection.region == nil, pendingStart == nil, !selecting, !drawing else { return }
+        let target = windowTargets.first { $0.frame.contains(point) }
+        if target != hoveredWindow { hoveredWindow = target; needsDisplay = true }
+    }
+    override func mouseMoved(with event: NSEvent) { updateWindowHover(at: convert(event.locationInWindow, from: nil)) }
+    override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
+    override func mouseExited(with event: NSEvent) {
+        if pendingStart == nil { hoveredWindow = nil; needsDisplay = true }
+    }
+    private func windowSelection(_ rect: NSRect) -> ScreenshotSelection {
+        var result = ScreenshotSelection(width: bounds.width, height: bounds.height)
+        result.begin(at: Point(x: rect.minX, y: rect.minY))
+        result.finish(at: Point(x: rect.maxX, y: rect.maxY))
+        return result
     }
     override func cursorUpdate(with event: NSEvent) {
         if tool == .text { NSCursor.iBeam.set() }
@@ -128,10 +203,21 @@ final class ScreenshotView: NSView, NSTextViewDelegate {
 
     override func mouseDown(with event: NSEvent) {
         onActivate?()
+        let p = Point(convert(event.locationInWindow, from: nil))
+        if event.clickCount == 2, let region = selection.region, region.contains(p) {
+            copyCapture(nil)
+            return
+        }
         commitText()
         window?.makeKey()
         window?.makeFirstResponder(self)
-        let p = Point(convert(event.locationInWindow, from: nil))
+        if selection.region == nil {
+            pendingStart = p
+            pendingWindow = windowTargets.first { $0.frame.contains(NSPoint(x: p.x, y: p.y)) }
+            hoveredWindow = pendingWindow
+            needsDisplay = true
+            return
+        }
         let onHandle = selection.handles.contains { $0.distance(to: p) <= 8 }
         if selection.region == nil || tool == .select || onHandle {
             selecting = true
@@ -143,13 +229,15 @@ final class ScreenshotView: NSView, NSTextViewDelegate {
             else if let kind = ShapeKind(rawValue: tool.rawValue) {
                 drawing = true
                 lastDrawingPoint = p
-                document.begin(at: p, kind: kind, color: color, lineWidth: lineWidth)
+                let strokeWidth = kind == .rectangle ? lineWidth / 2 : lineWidth
+                document.begin(at: p, kind: kind, color: color, lineWidth: strokeWidth)
             }
         }
         needsDisplay = true
     }
     override func mouseDragged(with event: NSEvent) {
         let p = Point(convert(event.locationInWindow, from: nil))
+        beginFreeSelectionIfNeeded(at: p)
         if selecting { selection.drag(to: p) }
         else if drawing {
             lastDrawingPoint = p
@@ -159,11 +247,25 @@ final class ScreenshotView: NSView, NSTextViewDelegate {
     }
     override func mouseUp(with event: NSEvent) {
         let p = Point(convert(event.locationInWindow, from: nil))
+        beginFreeSelectionIfNeeded(at: p)
+        if pendingStart != nil {
+            if let target = pendingWindow { selection = windowSelection(target.frame) }
+            pendingStart = nil; pendingWindow = nil; hoveredWindow = nil
+        }
         if selecting { selection.finish(at: p) }
         if drawing { document.finish(at: clamped(p), constrainEllipse: event.modifierFlags.contains(.shift), within: selection.region) }
         selecting = false; drawing = false
         lastDrawingPoint = nil
         updateControls()
+        if selection.region == nil { updateWindowHover(at: NSPoint(x: p.x, y: p.y)) }
+    }
+    private func beginFreeSelectionIfNeeded(at point: Point) {
+        guard let start = pendingStart, start.distance(to: point) >= 4 else { return }
+        pendingStart = nil; pendingWindow = nil; hoveredWindow = nil
+        selecting = true
+        toolbar.isHidden = true
+        document.deselect()
+        selection.begin(at: start)
     }
     override func flagsChanged(with event: NSEvent) {
         if drawing, let p = lastDrawingPoint {
@@ -361,10 +463,10 @@ final class ScreenshotView: NSView, NSTextViewDelegate {
         context.translateBy(x: -crop.min.x / sx, y: -(Double(image.height) - crop.max.y) / sy)
         context.draw(image, in: bounds)
         for shape in document.shapes { renderer.render(shape, in: context) }
-        return bitmap
+        return frameEnabled ? ScreenshotFrameRenderer.render(bitmap, scale: sx) : bitmap
     }
     @objc private func copyCapture(_ sender: Any?) {
-        guard copyCapture(to: .general) else { NSSound.beep(); return }
+        guard copyCapture(to: outputPasteboard) else { NSSound.beep(); return }
         onCopy?()
     }
 
@@ -392,21 +494,94 @@ final class ScreenshotView: NSView, NSTextViewDelegate {
             source.setFillColor((x % 8 == 0 ? NSColor.black : NSColor.white).cgColor)
             source.fill(CGRect(x: x, y: 300, width: 4, height: 160))
         }
-        let view = ScreenshotView(frame: NSRect(x: 0, y: 0, width: 700, height: 500), image: source.makeImage()!)
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let frontWindow = ScreenshotWindowTarget(id: 1, frame: NSRect(x: 200, y: 170, width: 400, height: 280))
+        let backWindow = ScreenshotWindowTarget(id: 2, frame: NSRect(x: 60, y: 100, width: 430, height: 300))
+        let view = ScreenshotView(frame: NSRect(x: 0, y: 0, width: 700, height: 500), image: source.makeImage()!,
+                                  pasteboard: pasteboard, windowTargets: [frontWindow, backWindow])
         let panel = OverlayPanel(contentRect: view.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
         panel.contentView = view
         defer { panel.close() }
-        func pointer(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat, modifiers: NSEvent.ModifierFlags = []) {
-            let event = NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: y), modifierFlags: modifiers,
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
-                context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        func pointer(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat, modifiers: NSEvent.ModifierFlags = [], clicks: Int = 1) {
+            let event: NSEvent
+            if type == .mouseExited {
+                event = NSEvent.enterExitEvent(with: type, location: NSPoint(x: x, y: y), modifierFlags: modifiers,
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                    context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)!
+            } else {
+                event = NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: y), modifierFlags: modifiers,
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                    context: nil, eventNumber: 0, clickCount: clicks, pressure: 1)!
+            }
             switch type {
+            case .mouseMoved: view.mouseMoved(with: event)
+            case .mouseExited: view.mouseExited(with: event)
             case .leftMouseDown: view.mouseDown(with: event)
             case .leftMouseDragged: view.mouseDragged(with: event)
             default: view.mouseUp(with: event)
             }
         }
+        pasteboard.setString("window selection sentinel", forType: .string)
+        var windowCopies = 0
+        view.onCopy = { windowCopies += 1 }
+        pointer(.mouseMoved, 300, 300)
+        precondition(view.hoveredWindow == frontWindow && view.selection.region == nil && view.toolbar.isHidden,
+                     "Hover must preview the frontmost window without locking or showing tools")
+        precondition(view.renderedCapture() == nil && !view.copyCapture(to: pasteboard))
+        precondition(pasteboard.string(forType: .string) == "window selection sentinel")
+        if let directory {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let preview = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+            view.cacheDisplay(in: view.bounds, to: preview)
+            try preview.representation(using: .png, properties: [:])!.write(to: directory.appendingPathComponent("screenshot-window-hover.png"))
+        }
+        pointer(.mouseMoved, 90, 130)
+        precondition(view.hoveredWindow == backWindow, "Moving between windows must update the preview")
+        pointer(.mouseExited, -1, 130)
+        precondition(view.hoveredWindow == nil, "Leaving a display must clear its hover")
+        pointer(.mouseMoved, 300, 300)
+        pointer(.leftMouseDown, 300, 300)
+        pointer(.leftMouseDragged, 301, 301)
+        precondition(view.selection.region == nil && view.hoveredWindow == frontWindow)
+        pointer(.leftMouseUp, 301, 301)
+        precondition(view.selection.region?.rect == frontWindow.frame && !view.toolbar.isHidden && windowCopies == 0,
+                     "A click with slight jitter must lock a window and enable annotation without copying")
+        pointer(.mouseMoved, 90, 130)
+        precondition(view.selection.region?.rect == frontWindow.frame && view.hoveredWindow == nil,
+                     "Locked selection must not follow the pointer")
+        let windowCrop = view.renderedCapture()!
+        precondition(windowCrop.pixelsWide == 800 && windowCrop.pixelsHigh == 560)
+        let originalPixel = NSBitmapImageRep(cgImage: view.image).colorAt(x: 500, y: 200)!.usingColorSpace(.deviceRGB)!
+        let exportedPixel = windowCrop.colorAt(x: 100, y: 100)!.usingColorSpace(.deviceRGB)!
+        precondition(abs(originalPixel.redComponent - exportedPixel.redComponent) < 0.01,
+                     "Hover tint and borders must not appear in the exported window")
+        if let directory {
+            let preview = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+            view.cacheDisplay(in: view.bounds, to: preview)
+            try preview.representation(using: .png, properties: [:])!.write(to: directory.appendingPathComponent("screenshot-window-selected.png"))
+        }
+        pointer(.leftMouseDown, 300, 300, clicks: 2)
+        pointer(.leftMouseUp, 300, 300, clicks: 2)
+        precondition(windowCopies == 1, "Double-click must also complete a newly selected window")
+        view.reset()
+        pointer(.mouseMoved, 680, 470)
+        pointer(.leftMouseDown, 680, 470)
+        pointer(.leftMouseUp, 680, 470)
+        precondition(view.hoveredWindow == nil && view.selection.region == nil && view.toolbar.isHidden)
+        pointer(.leftMouseDown, 300, 300)
+        pointer(.leftMouseDragged, 100, 130)
+        pointer(.leftMouseUp, 100, 130)
+        precondition(view.selection.region?.rect == NSRect(x: 100, y: 130, width: 200, height: 170),
+                     "Dragging over a detected window must freely select from the original press point")
+        view.reset()
+        // Also handle a release far from the press when the drag event was coalesced or missed.
+        pointer(.leftMouseDown, 300, 300)
+        pointer(.leftMouseUp, 420, 360)
+        precondition(view.selection.region?.rect == NSRect(x: 300, y: 300, width: 120, height: 60))
+        view.reset()
+        view.onCopy = nil
         pointer(.leftMouseDown, 50, 120)
         pointer(.leftMouseDragged, 650, 450)
         pointer(.leftMouseUp, 650, 450)
@@ -463,8 +638,6 @@ final class ScreenshotView: NSView, NSTextViewDelegate {
         let undone = view.renderedCapture()!.colorAt(x: 120, y: 540)!.usingColorSpace(.deviceRGB)!
         precondition(abs(unredacted.redComponent - undone.redComponent) < 0.01)
         view.redoAnnotation(nil)
-        let pasteboard = NSPasteboard.withUniqueName()
-        defer { pasteboard.releaseGlobally() }
         precondition(view.copyCapture(to: pasteboard))
         precondition(pasteboard.data(forType: .png) != nil && pasteboard.data(forType: .tiff) != nil)
         let copied = NSImage(pasteboard: pasteboard)!
@@ -477,9 +650,84 @@ final class ScreenshotView: NSView, NSTextViewDelegate {
             view.cacheDisplay(in: view.bounds, to: preview)
             try preview.representation(using: .png, properties: [:])!.write(to: directory.appendingPathComponent("screenshot-editor.png"))
         }
+        let plain = view.renderedCapture()!
+        let framedView = ScreenshotView(frame: view.frame, image: view.image, pasteboard: pasteboard, frameEnabled: true)
+        framedView.selection = view.selection
+        framedView.document = view.document
+        let framed = framedView.renderedCapture()!
+        let padding = (framed.pixelsWide - plain.pixelsWide) / 2
+        precondition(padding > 0 && framed.pixelsHigh - plain.pixelsHigh == padding * 2,
+                     "The optional frame must add equal padding without resizing screenshot content")
+        for (x, y) in [(100, 100), (120, 540)] {
+            let before = plain.colorAt(x: x, y: y)!.usingColorSpace(.deviceRGB)!
+            let after = framed.colorAt(x: padding + x, y: padding + y)!.usingColorSpace(.deviceRGB)!
+            precondition(abs(before.redComponent - after.redComponent) < 0.01
+                && abs(before.greenComponent - after.greenComponent) < 0.01
+                && abs(before.blueComponent - after.blueComponent) < 0.01,
+                         "Framing must preserve screenshot orientation, native pixels and mosaic content")
+        }
+        let canvasCorner = framed.colorAt(x: 0, y: 0)!.usingColorSpace(.deviceRGB)!
+        precondition(canvasCorner.redComponent > 0.99 && canvasCorner.greenComponent > 0.99
+            && canvasCorner.blueComponent > 0.99 && canvasCorner.alphaComponent > 0.99,
+                     "The canvas must have an opaque white background")
+        let roundedCorner = framed.colorAt(x: padding, y: padding)!.usingColorSpace(.deviceRGB)!
+        precondition(roundedCorner.redComponent > 0.85 && roundedCorner.alphaComponent > 0.99
+            && abs(roundedCorner.redComponent - roundedCorner.greenComponent) < 0.01
+            && abs(roundedCorner.greenComponent - roundedCorner.blueComponent) < 0.01,
+                     "Rounded image corners must reveal the neutral frame/shadow rather than source pixels")
+        let hasShadow = ((framed.pixelsHigh - padding * 3 / 4)..<framed.pixelsHigh).contains { y in
+            let color = framed.colorAt(x: framed.pixelsWide / 2, y: y)!.usingColorSpace(.deviceRGB)!
+            return color.redComponent < 0.999 && color.redComponent > 0.7
+        }
+        precondition(hasShadow, "The frame must include a soft visible shadow")
+        let atOneX = ScreenshotFrameRenderer.render(plain, scale: 1)!
+        precondition(abs((framed.pixelsWide - plain.pixelsWide) - (atOneX.pixelsWide - plain.pixelsWide) * 2) <= 2,
+                     "Frame sizing must follow pixel density, allowing outward rounding to whole pixels")
+        precondition(framedView.copyCapture(to: pasteboard))
+        for type in [NSPasteboard.PasteboardType.png, .tiff] {
+            let exported = NSBitmapImageRep(data: pasteboard.data(forType: type)!)!
+            precondition(exported.pixelsWide == framed.pixelsWide && exported.pixelsHigh == framed.pixelsHigh)
+        }
+        precondition(view.renderedCapture()!.pixelsWide == plain.pixelsWide, "Disabled framing must retain the original crop size")
+        precondition(ScreenshotFrameRenderer.preview(enabled: true).size.width > 0
+            && ScreenshotFrameRenderer.preview(enabled: false).size.width > 0)
+        if let directory {
+            try framed.representation(using: .png, properties: [:])!.write(to: directory.appendingPathComponent("screenshot-export-framed.png"))
+        }
+        // Exercise the actual completion input path without touching the user's general clipboard.
+        view.toolButtons[.select]!.performClick(nil)
+        let expectedPNG = view.renderedCapture()!.representation(using: .png, properties: [:])!
+        let expectedShapes = view.document.shapes
+        let expectedRegion = view.selection.region
+        var completions = 0
+        view.onCopy = { completions += 1 }
+        pasteboard.clearContents()
+        pasteboard.setString("clipboard sentinel", forType: .string)
+        pointer(.leftMouseDown, 560, 160)
+        pointer(.leftMouseUp, 560, 160)
+        precondition(completions == 0 && pasteboard.string(forType: .string) == "clipboard sentinel",
+                     "A single click must not finish or replace the clipboard")
+        pointer(.leftMouseDown, 560, 160, clicks: 2)
+        pointer(.leftMouseUp, 560, 160, clicks: 2)
+        precondition(completions == 1 && pasteboard.data(forType: .png) == expectedPNG)
+        precondition(pasteboard.data(forType: .tiff) != nil)
+        precondition(view.document.shapes == expectedShapes && view.selection.region == expectedRegion,
+                     "Double-click completion must not create annotations or change the crop")
+        let enter = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+            context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
+        view.keyDown(with: enter)
+        precondition(completions == 2 && pasteboard.data(forType: .png) == expectedPNG,
+                     "Enter and double-click must export the same image and invoke completion")
+        pointer(.leftMouseDown, 20, 30, clicks: 2)
+        pointer(.leftMouseUp, 20, 30, clicks: 2)
+        precondition(completions == 2, "Double-click outside the crop must not complete capture")
         view.reset()
+        pointer(.leftMouseDown, 680, 470, clicks: 2)
+        pointer(.leftMouseUp, 680, 470, clicks: 2)
+        precondition(completions == 2, "Double-click without a selection must not complete capture")
         precondition(view.document.shapes.isEmpty && view.selection.region == nil && view.toolbar.isHidden)
-        print("Screenshot smoke test passed: selection, Retina crop, Shift-circle, compact growing text entry, mosaic pixels and undo/redo, clean export, isolated PNG/TIFF clipboard and reset.")
+        print("Screenshot smoke test passed: window hover/click/free drag, Retina crop, Shift-circle, text, mosaic, optional rounded white frame/shadow at 1×/2×, PNG/TIFF, double-click/Enter completion and reset.")
     }
 }
 

@@ -21,6 +21,11 @@ final class AppController: NSObject, ObservableObject {
     @Published private(set) var checkingUpdate = false
     @Published private(set) var loginEnabled = false
     @Published private(set) var loginNeedsApproval = false
+    @Published private(set) var recordingShortcut: ShortcutAction?
+    @Published private(set) var shortcutError: String?
+    @Published var settingsPage: SettingsPage = .general {
+        didSet { if settingsPage != oldValue { cancelShortcutRecording() } }
+    }
     private(set) var sleeping = false
     private var sessionActive = true
     private(set) var cursor = Point(NSEvent.mouseLocation)
@@ -85,6 +90,7 @@ final class AppController: NSObject, ObservableObject {
             return handled ? nil : event
         }
         hotkeys.onCommand = { [weak self] command in
+            guard self?.recordingShortcut == nil else { return }
             switch command {
             case .toggle: self?.toggle()
             case .annotate: self?.toggleAnnotation()
@@ -94,11 +100,9 @@ final class AppController: NSObject, ObservableObject {
             case .screenshot: self?.takeScreenshot()
             }
         }
-        let toggleRegistered = hotkeys.register(.toggle)
-        let annotateRegistered = hotkeys.register(.annotate)
-        let screenshotRegistered = hotkeys.register(.screenshot)
-        if !toggleRegistered || !annotateRegistered || !screenshotRegistered {
-            statusMessage = "A shortcut is in use. Use the menu bar controls or release Option-X / Option-A / Control-Command-A in the other app."
+        let unavailable = hotkeys.apply(preferences.shortcuts)
+        if !unavailable.isEmpty {
+            shortcutError = "Shortcut in use: \(unavailable.map(\.title).joined(separator: ", ")). Choose another combination in Keyboard Shortcuts. Menu bar controls remain available."
         }
         observe(NSApplication.didChangeScreenParametersNotification, center: .default) { [weak self] in
             self?.screenshot.finish()
@@ -119,6 +123,7 @@ final class AppController: NSObject, ObservableObject {
         }
         observe(NSApplication.didBecomeActiveNotification, center: .default) { [weak self] in self?.refreshLoginStatus() }
         observe(NSApplication.didResignActiveNotification, center: .default) { [weak self] in
+            self?.cancelShortcutRecording()
             self?.screenshot.finish(restoreFocus: false)
         }
         observe(NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, center: NSWorkspace.shared.notificationCenter) { [weak self] in
@@ -179,11 +184,12 @@ final class AppController: NSObject, ObservableObject {
 
     func toggle() { setMode(session.mode == .off ? preferences.lastMode : .off) }
     func toggleAnnotation() { setMode(session.mode == .annotate ? .spotlight : .annotate) }
-    func takeScreenshot() { screenshot.start() }
+    func takeScreenshot() { screenshot.start(frameEnabled: preferences.screenshotFrameEnabled) }
     var canUndoDrawing: Bool { screenshot.isActive ? screenshot.canUndo : session.mode == .annotate && session.document.canUndo }
     var canRedoDrawing: Bool { screenshot.isActive ? screenshot.canRedo : session.mode == .annotate && session.document.canRedo }
 
     func setMode(_ mode: SessionMode) {
+        cancelShortcutRecording()
         screenshot.finish()
         let oldMode = session.mode
         if oldMode == .off && mode != .off {
@@ -205,7 +211,7 @@ final class AppController: NSObject, ObservableObject {
             previousApplication = nil
         } else {
             settingsWindow?.orderOut(nil)
-            if !hotkeys.register(.escape) { statusMessage = "Escape could not be registered. Use Option-X or the Stop button to end this session." }
+            if !hotkeys.register(.escape) { statusMessage = "Escape could not be registered. Use \(preferences.shortcuts.toggle.displayString) or the Stop button to end this session." }
             if panels.isEmpty { createDisplays() }
             for panel in panels { panel.ignoresMouseEvents = mode != .annotate }
             if mode == .annotate {
@@ -410,7 +416,8 @@ final class AppController: NSObject, ObservableObject {
             }
             toolbar = panel
         }
-        let contentHeight: CGFloat = (session.mode == .annotate ? 180 : 100) + (statusMessage == nil ? 0 : 40)
+        let contentHeight: CGFloat = (session.mode == .annotate ? 180 : 100)
+            + (statusMessage == nil ? 0 : 40) + (shortcutError == nil ? 0 : 60)
         toolbar?.setContentSize(NSSize(width: 480, height: contentHeight))
         toolbar?.orderFrontRegardless()
     }
@@ -479,21 +486,76 @@ final class AppController: NSObject, ObservableObject {
     }
 
     func showSettings() {
+        settingsPage = .general
         screenshot.finish()
         if session.mode != .off { setMode(.off) }
         rememberExternalApplication()
         refreshLoginStatus()
         if settingsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 460),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 600),
                                   styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
             window.title = "Cursor Highlight Settings"
             window.isReleasedWhenClosed = false
+            window.delegate = self
             window.contentView = NSHostingView(rootView: SettingsView(controller: self))
             window.center()
             settingsWindow = window
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func beginShortcutRecording(_ action: ShortcutAction) {
+        recordingShortcut = action
+        shortcutError = nil
+        hotkeys.suspendConfiguredShortcuts()
+    }
+
+    func cancelShortcutRecording(action: ShortcutAction? = nil) {
+        guard let recordingShortcut, action == nil || action == recordingShortcut else { return }
+        self.recordingShortcut = nil
+        restoreConfiguredShortcuts()
+    }
+
+    func recordShortcut(_ shortcut: GlobalKeyboardShortcut, for action: ShortcutAction) {
+        guard recordingShortcut == action else { return }
+        recordingShortcut = nil
+        guard shortcut.isValid else {
+            restoreConfiguredShortcuts(error: "Use a key together with Control, Option or Command. Escape is reserved for canceling.")
+            return
+        }
+        if let duplicate = ShortcutAction.allCases.first(where: { $0 != action && preferences.shortcuts[$0] == shortcut }) {
+            restoreConfiguredShortcuts(error: "\(shortcut.displayString) is already assigned to \(duplicate.title). Choose another combination.")
+            return
+        }
+        var next = preferences.shortcuts
+        next[action] = shortcut
+        applyShortcutBindings(next)
+    }
+
+    func resetKeyboardShortcuts() {
+        recordingShortcut = nil
+        applyShortcutBindings(ShortcutBindings(), requireAll: true)
+    }
+
+    private func applyShortcutBindings(_ next: ShortcutBindings, requireAll: Bool = false) {
+        let unavailable = hotkeys.apply(next)
+        let changed = ShortcutAction.allCases.filter { next[$0] != preferences.shortcuts[$0] }
+        if unavailable.isEmpty || (!requireAll && unavailable.allSatisfy({ !changed.contains($0) })) {
+            preferences.shortcuts = next
+            shortcutError = unavailable.isEmpty ? nil : "Shortcut in use: \(unavailable.map(\.title).joined(separator: ", ")). Choose another combination for these actions."
+        } else {
+            restoreConfiguredShortcuts(error: "Shortcut in use: \(unavailable.map(\.title).joined(separator: ", ")). Your previous settings were kept.")
+        }
+    }
+
+    private func restoreConfiguredShortcuts(error: String? = nil) {
+        let unavailable = hotkeys.apply(preferences.shortcuts)
+        shortcutError = error
+        if !unavailable.isEmpty {
+            let message = "Unavailable: \(unavailable.map(\.title).joined(separator: ", ")). Use the menu bar or choose another shortcut."
+            shortcutError = error.map { $0 + " " + message } ?? message
+        }
     }
 
     func setLoginEnabled(_ enabled: Bool) {
@@ -620,6 +682,15 @@ final class AppController: NSObject, ObservableObject {
         // Allow SwiftUI's first layout/display transaction to complete before rendering the new window.
         try await Task.sleep(nanoseconds: 200_000_000)
         try write(settingsWindow?.contentView, name: "settings.png")
+        let previousFrame = preferences.screenshotFrameEnabled
+        preferences.screenshotFrameEnabled = true
+        try await Task.sleep(nanoseconds: 200_000_000)
+        try write(settingsWindow?.contentView, name: "settings-frame-enabled.png")
+        settingsPage = .shortcuts
+        try await Task.sleep(nanoseconds: 200_000_000)
+        try write(settingsWindow?.contentView, name: "settings-shortcuts.png")
+        settingsPage = .general
+        preferences.screenshotFrameEnabled = previousFrame
     }
 
     private enum SnapshotError: Error { case unavailable }
@@ -628,5 +699,11 @@ final class AppController: NSObject, ObservableObject {
     private enum UpdateError: LocalizedError {
         case invalidResponse
         var errorDescription: String? { "GitHub returned an invalid release response." }
+    }
+}
+
+extension AppController: NSWindowDelegate {
+    func windowWillClose(_ notification: Notification) {
+        if (notification.object as? NSWindow) === settingsWindow { cancelShortcutRecording() }
     }
 }

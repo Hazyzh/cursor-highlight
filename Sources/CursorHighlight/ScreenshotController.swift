@@ -18,7 +18,7 @@ final class ScreenshotController {
     func undo() { activeView?.undoAnnotation(nil) }
     func redo() { activeView?.redoAnnotation(nil) }
 
-    func start() {
+    func start(frameEnabled: Bool = false) {
         guard !isActive else { return }
         let invokingApplication = NSWorkspace.shared.frontmostApplication
         guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
@@ -49,6 +49,7 @@ final class ScreenshotController {
                 let content: SCShareableContent?
                 if #available(macOS 14.0, *) { content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true) }
                 else { content = nil }
+                let windowTargets = ScreenshotWindowTarget.capture()
                 var captures: [(NSScreen, CGImage)] = []
                 for screen in screens {
                     guard let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value else { continue }
@@ -68,7 +69,7 @@ final class ScreenshotController {
                 }
                 guard isActive, generation == token else { return }
                 guard !captures.isEmpty else { throw CaptureError.unavailable }
-                show(captures)
+                show(captures, windowTargets: windowTargets, frameEnabled: frameEnabled)
             } catch {
                 guard isActive, generation == token else { return }
                 finish()
@@ -81,7 +82,7 @@ final class ScreenshotController {
         }
     }
 
-    private func show(_ captures: [(NSScreen, CGImage)]) {
+    private func show(_ captures: [(NSScreen, CGImage)], windowTargets: [ScreenshotWindowTarget], frameEnabled: Bool) {
         for (screen, image) in captures {
             let panel = OverlayPanel(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false, screen: screen)
             panel.setFrame(screen.frame, display: false)
@@ -91,8 +92,10 @@ final class ScreenshotController {
             panel.isOpaque = true
             panel.hasShadow = false
             panel.hidesOnDeactivate = false
+            panel.acceptsMouseMovedEvents = true
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-            let view = ScreenshotView(frame: NSRect(origin: .zero, size: screen.frame.size), image: image)
+            let view = ScreenshotView(frame: NSRect(origin: .zero, size: screen.frame.size), image: image,
+                                      frameEnabled: frameEnabled, windowTargets: windowTargets.compactMap { $0.clipped(to: screen.frame) })
             view.onActivate = { [weak self, weak view] in
                 guard let self, let view else { return }
                 if let activeView, activeView !== view { activeView.reset() }
@@ -108,6 +111,7 @@ final class ScreenshotController {
         let key = panels.first { $0.frame.contains(NSEvent.mouseLocation) } ?? panels.first
         key?.makeKeyAndOrderFront(nil)
         key?.makeFirstResponder(key?.contentView)
+        for panel in panels { (panel.contentView as? ScreenshotView)?.refreshWindowHover() }
     }
 
     func finish(restoreFocus: Bool = true) {

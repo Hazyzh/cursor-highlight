@@ -110,10 +110,13 @@ struct ToolbarView: View {
                     Button("Clear") { controller.clearDrawing() }.disabled(controller.session.document.shapes.isEmpty)
                 }
             } else {
-                Text("Clicks pass through · ⌥ scroll to resize · ⌥A to annotate")
+                Text("Clicks pass through · ⌥ scroll to resize · \(controller.preferences.shortcuts.annotate.displayString) to annotate")
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let message = controller.statusMessage {
+                Text(message).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            if let message = controller.shortcutError {
                 Text(message).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -155,51 +158,141 @@ struct CompactToolbarView: View {
     }
 }
 
+enum SettingsPage: String, CaseIterable, Identifiable {
+    case general, shortcuts
+    var id: String { rawValue }
+    var title: String { self == .general ? "General" : "Keyboard Shortcuts" }
+}
+
 @MainActor
 struct SettingsView: View {
     @ObservedObject var controller: AppController
 
     var body: some View {
-        Form {
-            Section("Spotlight") {
-                Slider(value: $controller.preferences.radius, in: 20...300, step: 1) {
-                    Text("Radius: \(Int(controller.preferences.radius)) pt")
-                }
-                Slider(value: $controller.preferences.opacity, in: 0.1...0.9, step: 0.05) {
-                    Text("Background: \(Int(controller.preferences.opacity * 100))%")
-                }
-                Toggle("Animate the color ring", isOn: $controller.preferences.animatedRing)
-                Toggle("Show cursor trail", isOn: Binding(
-                    get: { controller.preferences.cursorEffect == .trail },
-                    set: { controller.preferences.cursorEffect = $0 ? .trail : .none }
-                ))
-                .help("A fading trail follows the native cursor in Highlight mode. Reduce Motion disables it.")
+        VStack(spacing: 0) {
+            Picker("Settings page", selection: $controller.settingsPage) {
+                ForEach(SettingsPage.allCases) { page in Text(page.title).tag(page) }
             }
-            Section("General") {
-                Toggle("Open at login", isOn: Binding(get: { controller.loginEnabled }, set: { controller.setLoginEnabled($0) }))
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 4)
+
+            if controller.settingsPage == .general { generalSettings }
+            else { shortcutSettings }
+
+            Divider()
+            HStack {
+                Text("Saved automatically").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button(controller.checkingUpdate ? "Checking…" : "Check for Updates") { controller.checkForUpdates() }
+                    .controlSize(.small).disabled(controller.checkingUpdate)
+            }
+            .padding(.horizontal, 20).padding(.vertical, 12)
+            if let message = controller.statusMessage {
+                Text(message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20).padding(.bottom, 12)
+            }
+        }
+        .frame(width: 520, height: 600)
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var generalSettings: some View {
+        Form {
+            Section("Startup") {
+                Toggle(isOn: Binding(get: { controller.loginEnabled }, set: { controller.setLoginEnabled($0) })) {
+                    settingLabel("Launch at login", detail: "Start in the menu bar when you sign in.")
+                }
                 if controller.loginNeedsApproval {
                     Button("Approve in Login Items…") { controller.openLoginSettings() }
                 }
-                Text("⌥X  Toggle highlight    ⌥A  Toggle annotation    Esc  End session")
-                    .font(.caption).foregroundStyle(.secondary)
-                Text("Ending a session clears its drawings and pasted images.")
-                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Highlight") {
+                HStack {
+                    Text("Spotlight size").frame(width: 150, alignment: .leading)
+                    Slider(value: $controller.preferences.radius, in: 20...300, step: 1)
+                        .accessibilityLabel("Spotlight size")
+                    Text("\(Int(controller.preferences.radius)) pt")
+                        .monospacedDigit().foregroundStyle(.secondary).frame(width: 50, alignment: .trailing)
+                }
+                .help("Size of the clear area around your pointer.")
+                HStack {
+                    Text("Background dimming").frame(width: 150, alignment: .leading)
+                    Slider(value: $controller.preferences.opacity, in: 0.1...0.9, step: 0.05)
+                        .accessibilityLabel("Background dimming")
+                    Text("\(Int(controller.preferences.opacity * 100))%")
+                        .monospacedDigit().foregroundStyle(.secondary).frame(width: 50, alignment: .trailing)
+                }
+                .help("Darken everything outside the spotlight.")
+                Toggle(isOn: $controller.preferences.animatedRing) {
+                    settingLabel("Animated color ring", detail: "Animate the spotlight outline.")
+                }
+                Toggle(isOn: Binding(get: { controller.preferences.cursorEffect == .trail },
+                                     set: { controller.preferences.cursorEffect = $0 ? .trail : .none })) {
+                    settingLabel("Cursor trail", detail: "Help viewers follow pointer movement.")
+                }
+                .help("The fading trail is disabled when Reduce Motion is enabled.")
+            }
+            Section("Screenshots") {
+                Toggle(isOn: $controller.preferences.screenshotFrameEnabled) {
+                    HStack(spacing: 12) {
+                        settingLabel("Rounded white frame", detail: "A thin white edge and subtle shadow on copied images.")
+                        Spacer(minLength: 0)
+                        Image(nsImage: ScreenshotFrameRenderer.preview(enabled: controller.preferences.screenshotFrameEnabled))
+                            .resizable().interpolation(.high).scaledToFit()
+                            .frame(width: 80, height: 50).padding(4)
+                            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
+                            .accessibilityHidden(true)
+                    }
+                }
+                .accessibilityLabel("Rounded white screenshot frame")
+            }
+            if controller.shortcutError != nil {
+                Button("Review keyboard shortcuts…") { controller.settingsPage = .shortcuts }
+                    .font(.caption)
+            }
+        }
+        .formStyle(.grouped)
+        .padding(.horizontal, 8)
+    }
+
+    private var shortcutSettings: some View {
+        Form {
+            Section("Global shortcuts") {
+                ForEach(ShortcutAction.allCases) { action in
+                    HStack {
+                        Text(action.title)
+                        Spacer()
+                        ShortcutRecorder(controller: controller, action: action)
+                            .frame(width: 170, height: 30)
+                    }
+                }
+                HStack {
+                    Text("Cancel / end session")
+                    Spacer()
+                    Text("Esc · fixed").foregroundStyle(.secondary)
+                }
             }
             Section {
-                HStack {
-                    Button(controller.checkingUpdate ? "Checking…" : "Check for Updates") { controller.checkForUpdates() }
-                        .disabled(controller.checkingUpdate)
-                    Spacer()
-                    Button(controller.startSessionTitle) { controller.toggle() }
-                        .disabled(controller.session.mode != .off)
-                }
-                if let message = controller.statusMessage {
-                    Text(message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                Text("Click a shortcut, then press a key with ⌃ Control, ⌥ Option or ⌘ Command. Esc cancels recording.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Button("Restore Defaults") { controller.resetKeyboardShortcuts() }
+                if let message = controller.shortcutError {
+                    Text(message).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
         .formStyle(.grouped)
-        .padding(8)
-        .frame(width: 460, height: 460)
+        .padding(.horizontal, 8)
+    }
+
+    private func settingLabel(_ title: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+            Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
     }
 }

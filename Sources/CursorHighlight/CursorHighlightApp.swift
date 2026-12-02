@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import HighlightCore
 
 @main
@@ -27,18 +28,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private var highlightItem: NSMenuItem?
     private var annotateItem: NSMenuItem?
     private var controlsItem: NSMenuItem?
+    private var screenshotItem: NSMenuItem?
+    private var shortcutObservation: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         status.button?.image = NSImage(systemSymbolName: "cursorarrow.rays", accessibilityDescription: "Cursor Highlight")
-        status.button?.toolTip = "Cursor Highlight · Option-X"
+        status.button?.toolTip = "Cursor Highlight"
         let menu = NSMenu()
         menu.delegate = self
         highlightItem = add(controller.startSessionTitle, action: #selector(toggle), to: menu)
         annotateItem = add("Annotate", action: #selector(annotate), to: menu)
-        let screenshot = add("Take Screenshot", action: #selector(takeScreenshot), to: menu)
-        screenshot.keyEquivalent = "a"
-        screenshot.keyEquivalentModifierMask = [.control, .command]
+        screenshotItem = add("Take Screenshot", action: #selector(takeScreenshot), to: menu)
         controlsItem = add("Show Controls", action: #selector(showControls), to: menu)
         menu.addItem(.separator())
         add("Settings…", action: #selector(settings), to: menu)
@@ -50,6 +51,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         statusItem = status
         installMainMenu()
         controller.start()
+        shortcutObservation = controller.$preferences.map(\.shortcuts).removeDuplicates().sink { [weak self] shortcuts in
+            self?.updateShortcutLabels(shortcuts)
+        }
         if ProcessInfo.processInfo.arguments.contains("--smoke-test") { runSmokeTest() }
         else if ProcessInfo.processInfo.arguments.contains("--settings") { controller.showSettings() }
     }
@@ -86,10 +90,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     func menuWillOpen(_ menu: NSMenu) {
-        highlightItem?.title = controller.session.mode == .off ? controller.startSessionTitle : "Stop Session"
+        updateShortcutLabels(controller.preferences.shortcuts)
         highlightItem?.state = controller.session.mode == .off ? .off : .on
         annotateItem?.state = controller.session.mode == .annotate ? .on : .off
         controlsItem?.isEnabled = controller.session.mode != .off
+    }
+
+    private func updateShortcutLabels(_ shortcuts: ShortcutBindings) {
+        let toggleTitle = controller.session.mode == .off ? controller.startSessionTitle : "Stop Session"
+        highlightItem?.title = toggleTitle + " · " + shortcuts.toggle.displayString
+        annotateItem?.title = "Annotate · " + shortcuts.annotate.displayString
+        screenshotItem?.title = "Take Screenshot · " + shortcuts.screenshot.displayString
+        statusItem?.button?.toolTip = "Cursor Highlight · " + shortcuts.toggle.displayString
     }
 
     @objc private func toggle() { controller.toggle() }
@@ -123,10 +135,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     /// Integration check against real AppKit windows. Does not change login items or user preferences.
     private func runSmokeTest() {
         do {
+            controller.beginShortcutRecording(.toggle)
+            try KeyboardShortcutSmokeTest.run()
+            controller.cancelShortcutRecording()
             let args = ProcessInfo.processInfo.arguments
             let directory = args.firstIndex(of: "--snapshot-directory").flatMap { index in
                 args.indices.contains(index + 1) ? URL(fileURLWithPath: args[index + 1], isDirectory: true) : nil
             }
+            ScreenshotWindowTarget.runSmokeTest()
             try ScreenshotView.runSmokeTest(directory: directory)
         } catch { preconditionFailure("Screenshot smoke test failed: \(error)") }
         // A populated trail must actually be visible, not merely contain valid points.

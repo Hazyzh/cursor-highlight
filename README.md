@@ -18,6 +18,8 @@ The `.zip.sha256` file is an optional download-integrity checksum, not an instal
 
 The app starts in the menu bar, without enabling login startup. Start a session from its menu; it resumes your last Highlight or Annotate mode, including after restarting the app.
 
+Customize the global keyboard shortcuts in **Settings → Keyboard Shortcuts**. Click a recorder and press a combination; changes apply immediately and persist. Restore Defaults is available; duplicate/occupied proposals keep the previous settings and show an error. Escape remains the cancel/exit key. Defaults:
+
 | Control | Behavior |
 | --- | --- |
 | Option-X | Resume the last selected mode / end the current session |
@@ -40,7 +42,9 @@ The toolbar's collapse button hides it as a small, semi-transparent icon in the 
 
 Spotlight passes clicks through to other applications. Annotation accepts input across display overlays. Highlight and annotation need no Screen Recording permission and install no global keyboard event monitor. A conflicting registered shortcut is reported in the toolbar/settings; menu-bar controls remain available.
 
-Press **Control-Command-A**, or choose **Take Screenshot** in the menu bar, then drag to select a region. Use Select to move or replace the crop and its handles to resize it. Add arrows, pen strokes, rectangles, ellipses, mosaic regions and text, with colors, widths, undo/redo and deletion. Hold Shift while drawing an ellipse for a true circle. Drag Mosaic over an area to pixelate it; widths control block size. Text entry starts as one compact line and grows with content. Return commits text; Shift-Return inserts a new line. Click **Copy**, press Return or use Command-C outside text editing to copy the annotated screenshot. Escape cancels without changing the clipboard. Your previous highlight or annotation session resumes afterward.
+Press **Control-Command-A**, or choose **Take Screenshot** in the menu bar, then hover over a window and click to select it, or drag to select any region. A softly rounded preview with a pale-blue outer glow follows the pointer until you lock a selection. Use Select to move or replace the crop and its handles to resize it. Add arrows, pen strokes, rectangles, ellipses, mosaic regions and text, with colors, widths, undo/redo and deletion. Hold Shift while drawing an ellipse for a true circle. Drag Mosaic over an area to pixelate it; widths control block size. Text entry starts as one compact line and grows with content. Return commits text; Shift-Return inserts a new line. Click **Copy**, press Return, double-click inside the selected image, or use Command-C outside text editing to copy the annotated screenshot and finish. Escape cancels without changing the clipboard. Your previous highlight or annotation session resumes afterward.
+
+Enable **Settings → General → Screenshots → Rounded white frame** to give exported screenshots white padding, rounded corners and a soft shadow. It is off by default and remembered. The canvas grows while screenshot content keeps its native resolution.
 
 Screenshots request Screen Recording permission on first use. Images are not automatically saved or uploaded. Select any one connected display; cross-display crops are outside the first version. See the [screenshot specification](docs/features/screenshot/spec.md).
 

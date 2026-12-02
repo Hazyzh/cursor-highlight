@@ -36,11 +36,13 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var lastMode: SessionMode = .spotlight
     public var toolbarCollapsed = false
     public var compactToolbarPosition: CompactToolbarPosition?
+    public var shortcuts = ShortcutBindings()
+    public var screenshotFrameEnabled = false
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case radius, opacity, color, tool, lineWidth, animatedRing, cursorEffect, lastMode, toolbarCollapsed, compactToolbarPosition
+        case radius, opacity, color, tool, lineWidth, animatedRing, cursorEffect, lastMode, toolbarCollapsed, compactToolbarPosition, shortcuts, screenshotFrameEnabled
     }
 
     public init(from decoder: Decoder) throws {
@@ -56,9 +58,12 @@ public struct Preferences: Codable, Equatable, Sendable {
         lastMode = (try? values.decode(SessionMode.self, forKey: .lastMode)) ?? .spotlight
         toolbarCollapsed = try values.decodeIfPresent(Bool.self, forKey: .toolbarCollapsed) ?? false
         compactToolbarPosition = try? values.decode(CompactToolbarPosition.self, forKey: .compactToolbarPosition)
+        shortcuts = (try? values.decode(ShortcutBindings.self, forKey: .shortcuts)) ?? ShortcutBindings()
+        screenshotFrameEnabled = (try? values.decode(Bool.self, forKey: .screenshotFrameEnabled)) ?? false
     }
 
     public mutating func normalize() {
+        if !shortcuts.isValid { shortcuts = ShortcutBindings() }
         radius = radius.isFinite ? min(300, max(20, radius)) : 100
         opacity = opacity.isFinite ? min(0.9, max(0.1, opacity)) : 0.7
         lineWidth = [4.0, 8.0, 12.0].contains(lineWidth) ? lineWidth : 4

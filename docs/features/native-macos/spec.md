@@ -11,7 +11,17 @@ risk_level: high
 
 Replace the macOS Electron entry point with an independently buildable Swift app. Preserve spotlight, animated aperture, wheel radius control, four annotation tools, three colors/widths, editing, image paste and menu-bar operation. macOS 13 is the deployment floor. Windows, recording, OCR and durable drawing-history storage are out of scope.
 
-Sessions have three modes: off, spotlight and annotate. Spotlight MUST pass clicks to the underlying application without activating this app. Annotation MUST accept drawing input. Switching between active modes preserves annotations; ending a session clears them and restores the previously active app when appropriate. Escape ends a session; it MUST NOT terminate the menu-bar process. Option-X toggles a session, Option-A toggles annotation, and the global Escape registration exists only during a session. A conflicting shortcut MUST be reported rather than silently ignored.
+Sessions have three modes: off, spotlight and annotate. Spotlight MUST pass clicks to the underlying application without activating this app. Annotation MUST accept drawing input. Switching between active modes preserves annotations; ending a session clears them and restores the previously active app when appropriate. Escape ends a session; it MUST NOT terminate the menu-bar process. By default, Option-X toggles a session and Option-A toggles annotation, and the global Escape registration exists only during a session. A conflicting shortcut MUST be reported rather than silently ignored.
+
+## Configurable keyboard shortcuts
+
+Settings opens on a compact General page for startup, highlight appearance and screenshot framing, with brief descriptions and a small frame preview. Keyboard bindings live on a separate Keyboard Shortcuts page; changing pages cancels an active recorder and restores its registrations. Settings provides keyboard recorders for session toggle, annotation toggle and screenshot. Existing users retain the original defaults. Changes MUST apply immediately and persist across launch; toolbar hints and menu labels MUST reflect current assignments. Escape stays reserved for canceling recording and ending a session/capture. Undo/redo and local text-editing shortcuts remain unchanged.
+
+Recording temporarily unregisters only the three configurable global commands so an existing binding can be captured without executing it. Escape, loss of focus, closing Settings and switching applications cancel recording and restore registrations. Require a non-modifier key with Control, Option or Command; reject modifier-only, Shift-only, Escape and duplicate assignments. If the proposed key is unavailable, preserve saved settings and attempt to restore prior registrations, reporting any commands still unavailable. Multiple existing conflicts must be repairable one command at a time. Restore Defaults changes the group only when all defaults can be registered. Do not persist a failed proposal.
+
+Shortcut data remains plain Codable core state, with no AppKit dependency. Missing or malformed saved shortcut data must not reset unrelated preferences. Normal registration uses Carbon command hotkeys, not global keyboard monitoring or accessibility permissions. Recorder key events are confined to its focused Settings control.
+
+Verification: `KeyboardShortcutTests` covers validation, migration, duplicates and reload; `KeyboardShortcutSmokeTest` exercises native recorder events, actual Carbon registrations, conflict rollback, cancellation and repairing multiple occupied bindings. Follow the keyboard-shortcut checks in [native acceptance](../../testing/native-macos.md).
 
 ## Data and boundaries
 
