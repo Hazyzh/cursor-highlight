@@ -2,9 +2,25 @@
 
 [English](README.md) · 简体中文
 
-原生 macOS 鼠标高亮与屏幕标注工具，让屏幕共享、教学和演示中的鼠标位置更容易被看到。
+原生 macOS 鼠标高亮、屏幕标注与截图工具。让屏幕共享、教学和演示中的鼠标更醒目，也能快速截取窗口或区域，添加标注后复制到剪贴板。
 
-![交互演示](readmeStatic/cursor_highlight_demo.gif)
+## 截图演示
+
+![选择窗口、添加标注并复制截图](readmeStatic/screenshot_demo.gif)
+
+- **截图：** 按 **Control-Command-A**，悬停并单击选择窗口，或直接拖动自由框选。
+- **标注：** 支持箭头、矩形、椭圆、画笔、文字和马赛克，以及撤销与重做。
+- **复制：** 点击 Copy、按 Enter 或双击选区，然后粘贴到其他应用。
+- **美化：** 可在 Settings 中开启紧凑白边、圆角和柔和阴影。
+
+动图使用虚构示例内容。截图和模式切换的快捷键均可在 **Settings → Keyboard Shortcuts** 配置。
+
+<details>
+<summary>鼠标高亮演示</summary>
+
+![原有鼠标高亮交互演示](readmeStatic/cursor_highlight_demo.gif)
+
+</details>
 
 ## 下载
 

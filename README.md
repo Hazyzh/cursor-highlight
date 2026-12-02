@@ -2,9 +2,25 @@
 
 English · [简体中文](README.zh-CN.md)
 
-A native macOS menu-bar app that helps people follow your cursor during screen sharing, lessons and presentations.
+A native macOS menu-bar app for cursor highlighting, screen annotation, and screenshots. Help people follow your cursor during screen sharing, or capture a window or region, annotate it, and copy it to the clipboard.
 
-![Original interaction demo](readmeStatic/cursor_highlight_demo.gif)
+## Screenshot demo
+
+![Select a window, annotate it, and copy the screenshot](readmeStatic/screenshot_demo.gif)
+
+- **Capture:** press **Control-Command-A**, hover and click a window, or drag to select any region.
+- **Annotate:** add arrows, rectangles, ellipses, pen strokes, text and mosaic redaction, with undo/redo.
+- **Copy:** click Copy, press Enter, or double-click the selected image, then paste into another app.
+- **Style:** optionally add a compact white frame, rounded corners and a soft shadow in Settings.
+
+The demo uses fictional sample content. Capture and mode shortcuts are configurable in **Settings → Keyboard Shortcuts**.
+
+<details>
+<summary>Cursor highlighting demo</summary>
+
+![Original cursor highlighting interaction](readmeStatic/cursor_highlight_demo.gif)
+
+</details>
 
 ## Download
 
