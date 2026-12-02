@@ -1,6 +1,7 @@
 import AppKit
 import HighlightCore
-import ScreenCaptureKit
+// Older SDKs omit Sendable annotations; all returned capture objects stay on the main actor.
+@preconcurrency import ScreenCaptureKit
 
 /// Owns one frozen capture. No image is persisted or copied before explicit completion.
 @MainActor
