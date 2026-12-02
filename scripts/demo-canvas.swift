@@ -67,4 +67,3 @@ enum DemoCanvas {
         }.cgImage!
     }
 }
-
