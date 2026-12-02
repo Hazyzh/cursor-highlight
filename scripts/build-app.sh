@@ -49,6 +49,7 @@ if [[ -n "$APP_VERSION" ]]; then
   python3 "$ROOT/scripts/release-version.py" "$APP_VERSION" --plist "$APP/Contents/Info.plist" >/dev/null
 fi
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
+cp "$ROOT/Resources/ScreenshotShutter.wav" "$APP/Contents/Resources/ScreenshotShutter.wav"
 
 TASK_ICONSET="$(mktemp -d "${TMPDIR:-/tmp}/cursor-highlight-icon.XXXXXX")/AppIcon.iconset"
 mkdir -p "$TASK_ICONSET"

@@ -261,6 +261,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                 }
                 controller.setMode(.off)
                 precondition(controller.panels.isEmpty && controller.session.document.shapes.isEmpty)
+                let directory = args.firstIndex(of: "--snapshot-directory").flatMap { index in
+                    args.indices.contains(index + 1) ? URL(fileURLWithPath: args[index + 1], isDirectory: true) : nil
+                }
+                do { try await ScreenshotController.runFeedbackSmokeTest(directory: directory) }
+                catch { preconditionFailure("Screenshot feedback smoke test failed: \(error)") }
                 print("Native smoke test passed: displays, input modes, drawing, rendering, session cleanup.")
                 NSApp.terminate(nil)
             }

@@ -3,18 +3,21 @@ import Testing
 @testable import HighlightCore
 
 struct ScreenshotTests {
-    @Test func screenshotFrameIsOptionalAndSurvivesReload() throws {
+    @Test func screenshotDefaultsAreEnabledAndOptOutSurvivesReload() throws {
+        let fresh = Preferences.load(from: nil)
+        #expect(fresh.screenshotFrameEnabled && fresh.screenshotSoundEnabled)
         let legacy = Preferences.load(from: Data(#"{"radius":177,"toolbarCollapsed":true}"#.utf8))
-        #expect(!legacy.screenshotFrameEnabled && legacy.radius == 177 && legacy.toolbarCollapsed)
+        #expect(legacy.screenshotFrameEnabled && legacy.screenshotSoundEnabled && legacy.radius == 177 && legacy.toolbarCollapsed)
         var preferences = legacy
-        preferences.screenshotFrameEnabled = true
+        preferences.screenshotFrameEnabled = false
+        preferences.screenshotSoundEnabled = false
         preferences.shortcuts.screenshot = GlobalKeyboardShortcut(keyCode: 1, modifiers: [.control, .command])
         #expect(Preferences.load(from: try JSONEncoder().encode(preferences)) == preferences)
     }
 
-    @Test func malformedFrameOptionKeepsExistingPreferences() {
-        let loaded = Preferences.load(from: Data(#"{"radius":177,"screenshotFrameEnabled":"bad","color":"yellow"}"#.utf8))
-        #expect(!loaded.screenshotFrameEnabled && loaded.radius == 177 && loaded.color == .yellow)
+    @Test func malformedScreenshotOptionsKeepOtherPreferences() {
+        let loaded = Preferences.load(from: Data(#"{"radius":177,"screenshotFrameEnabled":"bad","screenshotSoundEnabled":"bad","color":"yellow"}"#.utf8))
+        #expect(loaded.screenshotFrameEnabled && loaded.screenshotSoundEnabled && loaded.radius == 177 && loaded.color == .yellow)
     }
 
     @Test func shiftConstrainsEllipseInEveryDragDirectionAndCanBeReleased() {

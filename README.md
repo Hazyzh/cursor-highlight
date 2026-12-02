@@ -22,7 +22,7 @@ A native macOS menu-bar app for cursor highlighting, screen annotation, and scre
 - **Capture:** press **Control-Command-A**, hover and click a window, or drag to select any region.
 - **Annotate:** add arrows, rectangles, ellipses, pen strokes, text and mosaic redaction, with undo/redo.
 - **Copy:** click Copy, press Enter, or double-click the selected image, then paste into another app.
-- **Style:** optionally add a compact white frame, rounded corners and a soft shadow in Settings.
+- **Style:** new installations include a compact white frame, rounded corners and a soft shadow by default; change this in Settings.
 
 Both demos use fictional sample content. Capture and mode shortcuts are configurable in **Settings → Keyboard Shortcuts**.
 
@@ -64,7 +64,9 @@ Spotlight passes clicks through to other applications. Annotation accepts input 
 
 Press **Control-Command-A**, or choose **Take Screenshot** in the menu bar, then hover over a window and click to select it, or drag to select any region. A softly rounded preview with a pale-blue outer glow follows the pointer until you lock a selection. Use Select to move or replace the crop and its handles to resize it. Add arrows, pen strokes, rectangles, ellipses, mosaic regions and text, with colors, widths, undo/redo and deletion. Hold Shift while drawing an ellipse for a true circle. Drag Mosaic over an area to pixelate it; widths control block size. Text entry starts as one compact line and grows with content. Return commits text; Shift-Return inserts a new line. Click **Copy**, press Return, double-click inside the selected image, or use Command-C outside text editing to copy the annotated screenshot and finish. Escape cancels without changing the clipboard. Your previous highlight or annotation session resumes afterward.
 
-Enable **Settings → General → Screenshots → Rounded white frame** to give exported screenshots white padding, rounded corners and a soft shadow. It is off by default and remembered. The canvas grows while screenshot content keeps its native resolution.
+After a successful copy, the screenshot collects into a bottom-right thumbnail card with a checkmark and **Copied to clipboard**. The card shows the actual annotated result, then disappears automatically. **Play shutter sound** in **Settings → General → Screenshots** is enabled for new users and can be turned off.
+
+**Settings → General → Screenshots → Rounded white frame** adds white padding, rounded corners and a soft shadow. It is enabled for new users; existing saved choices for both screenshot options are preserved. The canvas grows while screenshot content keeps its native resolution.
 
 Screenshots request Screen Recording permission on first use. Images are not automatically saved or uploaded. Select any one connected display; cross-display crops are outside the first version. See the [screenshot specification](docs/features/screenshot/spec.md).
 

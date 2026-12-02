@@ -44,7 +44,7 @@ final class ScreenshotView: NSView, NSTextViewDelegate {
     private var tracking: NSTrackingArea?
     var onActivate: (() -> Void)?
     var onCancel: (() -> Void)?
-    var onCopy: (() -> Void)?
+    var onCopy: ((CGImage) -> Void)?
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     var canUndoAnnotation: Bool { textEditor?.undoManager?.canUndo ?? document.canUndo }
@@ -466,19 +466,24 @@ final class ScreenshotView: NSView, NSTextViewDelegate {
         return frameEnabled ? ScreenshotFrameRenderer.render(bitmap, scale: sx) : bitmap
     }
     @objc private func copyCapture(_ sender: Any?) {
-        guard copyCapture(to: outputPasteboard) else { NSSound.beep(); return }
-        onCopy?()
+        guard let bitmap = writeCapture(to: outputPasteboard), let image = bitmap.cgImage else { NSSound.beep(); return }
+        onCopy?(image)
     }
 
     @discardableResult
     private func copyCapture(to pasteboard: NSPasteboard) -> Bool {
+        writeCapture(to: pasteboard) != nil
+    }
+
+    private func writeCapture(to pasteboard: NSPasteboard) -> NSBitmapImageRep? {
         commitText(); document.finish()
         guard let bitmap = renderedCapture(), let png = bitmap.representation(using: .png, properties: [:]),
-              let tiff = bitmap.tiffRepresentation else { return false }
+              let tiff = bitmap.tiffRepresentation else { return nil }
         let item = NSPasteboardItem()
         item.setData(png, forType: .png); item.setData(tiff, forType: .tiff)
         pasteboard.clearContents()
-        return pasteboard.writeObjects([item])
+        guard pasteboard.writeObjects([item]) else { return nil }
+        return bitmap
     }
 
     /// Exercises real AppKit input and rasterization using generated pixels; never captures the desktop or writes the clipboard.
@@ -525,7 +530,10 @@ final class ScreenshotView: NSView, NSTextViewDelegate {
         }
         pasteboard.setString("window selection sentinel", forType: .string)
         var windowCopies = 0
-        view.onCopy = { windowCopies += 1 }
+        view.onCopy = { image in
+            precondition(image.width == 800 && image.height == 560)
+            windowCopies += 1
+        }
         pointer(.mouseMoved, 300, 300)
         precondition(view.hoveredWindow == frontWindow && view.selection.region == nil && view.toolbar.isHidden,
                      "Hover must preview the frontmost window without locking or showing tools")
@@ -700,7 +708,7 @@ final class ScreenshotView: NSView, NSTextViewDelegate {
         let expectedShapes = view.document.shapes
         let expectedRegion = view.selection.region
         var completions = 0
-        view.onCopy = { completions += 1 }
+        view.onCopy = { _ in completions += 1 }
         pasteboard.clearContents()
         pasteboard.setString("clipboard sentinel", forType: .string)
         pointer(.leftMouseDown, 560, 160)

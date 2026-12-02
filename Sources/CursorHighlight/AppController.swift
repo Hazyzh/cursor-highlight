@@ -124,7 +124,7 @@ final class AppController: NSObject, ObservableObject {
         observe(NSApplication.didBecomeActiveNotification, center: .default) { [weak self] in self?.refreshLoginStatus() }
         observe(NSApplication.didResignActiveNotification, center: .default) { [weak self] in
             self?.cancelShortcutRecording()
-            self?.screenshot.finish(restoreFocus: false)
+            self?.screenshot.finish(restoreFocus: false, dismissFeedback: false)
         }
         observe(NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, center: NSWorkspace.shared.notificationCenter) { [weak self] in
             self?.refreshSpotlights()
@@ -184,7 +184,9 @@ final class AppController: NSObject, ObservableObject {
 
     func toggle() { setMode(session.mode == .off ? preferences.lastMode : .off) }
     func toggleAnnotation() { setMode(session.mode == .annotate ? .spotlight : .annotate) }
-    func takeScreenshot() { screenshot.start(frameEnabled: preferences.screenshotFrameEnabled) }
+    func takeScreenshot() {
+        screenshot.start(frameEnabled: preferences.screenshotFrameEnabled, soundEnabled: preferences.screenshotSoundEnabled)
+    }
     var canUndoDrawing: Bool { screenshot.isActive ? screenshot.canUndo : session.mode == .annotate && session.document.canUndo }
     var canRedoDrawing: Bool { screenshot.isActive ? screenshot.canRedo : session.mode == .annotate && session.document.canRedo }
 
@@ -492,7 +494,7 @@ final class AppController: NSObject, ObservableObject {
         rememberExternalApplication()
         refreshLoginStatus()
         if settingsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 600),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 620),
                                   styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
             window.title = "Cursor Highlight Settings"
             window.isReleasedWhenClosed = false

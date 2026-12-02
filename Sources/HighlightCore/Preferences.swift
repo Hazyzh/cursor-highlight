@@ -37,12 +37,13 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var toolbarCollapsed = false
     public var compactToolbarPosition: CompactToolbarPosition?
     public var shortcuts = ShortcutBindings()
-    public var screenshotFrameEnabled = false
+    public var screenshotFrameEnabled = true
+    public var screenshotSoundEnabled = true
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case radius, opacity, color, tool, lineWidth, animatedRing, cursorEffect, lastMode, toolbarCollapsed, compactToolbarPosition, shortcuts, screenshotFrameEnabled
+        case radius, opacity, color, tool, lineWidth, animatedRing, cursorEffect, lastMode, toolbarCollapsed, compactToolbarPosition, shortcuts, screenshotFrameEnabled, screenshotSoundEnabled
     }
 
     public init(from decoder: Decoder) throws {
@@ -59,7 +60,8 @@ public struct Preferences: Codable, Equatable, Sendable {
         toolbarCollapsed = try values.decodeIfPresent(Bool.self, forKey: .toolbarCollapsed) ?? false
         compactToolbarPosition = try? values.decode(CompactToolbarPosition.self, forKey: .compactToolbarPosition)
         shortcuts = (try? values.decode(ShortcutBindings.self, forKey: .shortcuts)) ?? ShortcutBindings()
-        screenshotFrameEnabled = (try? values.decode(Bool.self, forKey: .screenshotFrameEnabled)) ?? false
+        screenshotFrameEnabled = (try? values.decode(Bool.self, forKey: .screenshotFrameEnabled)) ?? true
+        screenshotSoundEnabled = (try? values.decode(Bool.self, forKey: .screenshotSoundEnabled)) ?? true
     }
 
     public mutating func normalize() {

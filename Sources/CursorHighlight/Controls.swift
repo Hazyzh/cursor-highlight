@@ -196,7 +196,7 @@ struct SettingsView: View {
                     .padding(.horizontal, 20).padding(.bottom, 12)
             }
         }
-        .frame(width: 520, height: 600)
+        .frame(width: 520, height: 620)
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
@@ -249,6 +249,8 @@ struct SettingsView: View {
                     }
                 }
                 .accessibilityLabel("Rounded white screenshot frame")
+                Toggle("Play shutter sound", isOn: $controller.preferences.screenshotSoundEnabled)
+                    .help("Play a camera click after a screenshot is copied to the clipboard.")
             }
             if controller.shortcutError != nil {
                 Button("Review keyboard shortcuts…") { controller.settingsPage = .shortcuts }
