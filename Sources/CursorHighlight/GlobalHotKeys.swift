@@ -4,7 +4,7 @@ import Carbon
 /// Registered commands, not a global keyboard listener. No accessibility grant is needed.
 @MainActor
 final class GlobalHotKeys {
-    enum Command: UInt32 { case toggle = 1, annotate, escape }
+    enum Command: UInt32 { case toggle = 1, annotate, escape, screenshot }
     var onCommand: ((Command) -> Void)?
     private var handler: EventHandlerRef?
     private var registrations: [Command: EventHotKeyRef] = [:]
@@ -34,6 +34,7 @@ final class GlobalHotKeys {
         case .toggle: key = UInt32(kVK_ANSI_X); modifiers = UInt32(optionKey)
         case .annotate: key = UInt32(kVK_ANSI_A); modifiers = UInt32(optionKey)
         case .escape: key = UInt32(kVK_Escape); modifiers = 0
+        case .screenshot: key = UInt32(kVK_ANSI_A); modifiers = UInt32(cmdKey | controlKey)
         }
         var reference: EventHotKeyRef?
         let identifier = EventHotKeyID(signature: 0x4355484C, id: command.rawValue)

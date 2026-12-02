@@ -36,6 +36,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         menu.delegate = self
         highlightItem = add(controller.startSessionTitle, action: #selector(toggle), to: menu)
         annotateItem = add("Annotate", action: #selector(annotate), to: menu)
+        let screenshot = add("Take Screenshot", action: #selector(takeScreenshot), to: menu)
+        screenshot.keyEquivalent = "a"
+        screenshot.keyEquivalentModifierMask = [.control, .command]
         controlsItem = add("Show Controls", action: #selector(showControls), to: menu)
         menu.addItem(.separator())
         add("Settings…", action: #selector(settings), to: menu)
@@ -91,13 +94,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     @objc private func toggle() { controller.toggle() }
     @objc private func annotate() { controller.toggleAnnotation() }
+    @objc private func takeScreenshot() { controller.takeScreenshot() }
     @objc private func showControls() { controller.setToolbarCollapsed(false) }
     @objc private func undoDrawing() { controller.undoDrawing() }
     @objc private func redoDrawing() { controller.redoDrawing() }
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
-        case #selector(undoDrawing): return controller.session.mode == .annotate && controller.session.document.canUndo
-        case #selector(redoDrawing): return controller.session.mode == .annotate && controller.session.document.canRedo
+        case #selector(undoDrawing): return controller.canUndoDrawing
+        case #selector(redoDrawing): return controller.canRedoDrawing
         case #selector(showControls): return controller.session.mode != .off
         default: return true
         }
@@ -118,6 +122,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     /// Integration check against real AppKit windows. Does not change login items or user preferences.
     private func runSmokeTest() {
+        do {
+            let args = ProcessInfo.processInfo.arguments
+            let directory = args.firstIndex(of: "--snapshot-directory").flatMap { index in
+                args.indices.contains(index + 1) ? URL(fileURLWithPath: args[index + 1], isDirectory: true) : nil
+            }
+            try ScreenshotView.runSmokeTest(directory: directory)
+        } catch { preconditionFailure("Screenshot smoke test failed: \(error)") }
         // A populated trail must actually be visible, not merely contain valid points.
         let trailPreview = CursorTrailRenderer()
         var visibleTrail = CursorTrail()

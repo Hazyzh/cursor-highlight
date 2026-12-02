@@ -35,7 +35,7 @@ User-enabled login startup MUST be controlled by ServiceManagement and reflect a
 
 ## Input and failure behavior
 
-Use registered hotkeys for commands, and observation of mouse events for passive tracking. Do not capture all global keyboard input or require accessibility access for ordinary hotkeys. In-app input is handled separately from events delivered to other apps. No screen recording is used to render a transparent overlay. If any future implementation adds an event tap, its access requirements and denial behavior must be explicitly designed.
+Use registered hotkeys for commands, and observation of mouse events for passive tracking. Do not capture all global keyboard input or require accessibility access for ordinary hotkeys. In-app input is handled separately from events delivered to other apps. No screen recording is used to render a transparent overlay. The separately invoked [screenshot workflow](../screenshot/spec.md) requests screen-capture permission only on demand, suspends overlays and preserves the existing session. If any future implementation adds an event tap, its access requirements and denial behavior must be explicitly designed.
 
 The overlay MUST stop its timers and animations when off or asleep. Display changes, missing clipboard images and shortcut conflicts MUST NOT crash the menu-bar app. Network update checks MUST parse a completed response, handle failed status codes and compare versions semantically. Updating is user initiated; downloading/installing a new version is outside the initial updater's scope.
 

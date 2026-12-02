@@ -27,6 +27,10 @@ public struct DrawingDocument: Sendable {
     private var snapshot: Snapshot { Snapshot(shapes: shapes, selectedID: selectedID) }
 
     public mutating func begin(at p: Point, tool: BrushTool, color: BrushColor, lineWidth: Double) {
+        begin(at: p, kind: ShapeKind(rawValue: tool.rawValue)!, color: color, lineWidth: lineWidth)
+    }
+
+    public mutating func begin(at p: Point, kind: ShapeKind, color: BrushColor, lineWidth: Double) {
         finish()
         beforeEdit = snapshot
         if let shape = selection, let handle = shape.handles.firstIndex(where: { $0.distance(to: p) <= 8 }) {
@@ -37,7 +41,6 @@ public struct DrawingDocument: Sendable {
             selectedID = hit.id
             edit = .moving(hit, p)
         } else {
-            let kind = ShapeKind(rawValue: tool.rawValue)!
             let shape = DrawingShape(kind: kind, points: [p, p], color: color, lineWidth: lineWidth)
             shapes.append(shape)
             selectedID = shape.id
@@ -45,7 +48,7 @@ public struct DrawingDocument: Sendable {
         }
     }
 
-    public mutating func drag(to p: Point) {
+    public mutating func drag(to p: Point, constrainEllipse: Bool = false, within bounds: Bounds? = nil) {
         guard let edit else { return }
         switch edit {
         case .creating(let id):
@@ -53,7 +56,9 @@ public struct DrawingDocument: Sendable {
             if shapes[index].kind == .pen {
                 if (shapes[index].points.last?.distance(to: p) ?? 0) >= 0.5 { shapes[index].points.append(p) }
             } else {
-                shapes[index].points[1] = p
+                if constrainEllipse, shapes[index].kind == .ellipse {
+                    shapes[index].points[1] = Geometry.squareEndpoint(from: shapes[index].points[0], to: p, within: bounds)
+                } else { shapes[index].points[1] = p }
             }
         case .moving(let original, let start):
             replace(original.translated(by: p - start))
@@ -62,8 +67,8 @@ public struct DrawingDocument: Sendable {
         }
     }
 
-    public mutating func finish(at point: Point? = nil) {
-        if let point { drag(to: point) }
+    public mutating func finish(at point: Point? = nil, constrainEllipse: Bool = false, within bounds: Bounds? = nil) {
+        if let point { drag(to: point, constrainEllipse: constrainEllipse, within: bounds) }
         shapes.removeAll { !$0.isVisible }
         if !shapes.contains(where: { $0.id == selectedID }) { selectedID = nil }
         edit = nil

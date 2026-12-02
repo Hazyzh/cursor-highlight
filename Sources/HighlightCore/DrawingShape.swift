@@ -9,7 +9,7 @@ public enum BrushColor: String, CaseIterable, Codable, Sendable {
 }
 
 public enum ShapeKind: String, Codable, Sendable {
-    case arrow, pen, ellipse, rectangle, image
+    case arrow, pen, ellipse, rectangle, image, text, mosaic
 }
 
 public struct DrawingShape: Identifiable, Codable, Equatable, Sendable {
@@ -19,11 +19,14 @@ public struct DrawingShape: Identifiable, Codable, Equatable, Sendable {
     public var color: BrushColor
     public var lineWidth: Double
     public var imageData: Data?
+    public var text: String?
+    public var fontSize: Double?
 
     public init(id: UUID = UUID(), kind: ShapeKind, points: [Point], color: BrushColor = .red,
-                lineWidth: Double = 4, imageData: Data? = nil) {
+                lineWidth: Double = 4, imageData: Data? = nil, text: String? = nil, fontSize: Double? = nil) {
         self.id = id; self.kind = kind; self.points = points
         self.color = color; self.lineWidth = lineWidth; self.imageData = imageData
+        self.text = text; self.fontSize = fontSize
     }
 
     public var bounds: Bounds {
@@ -35,7 +38,7 @@ public struct DrawingShape: Identifiable, Codable, Equatable, Sendable {
     }
 
     public var handles: [Point] {
-        guard kind != .pen else { return [] }
+        guard kind != .pen && kind != .text else { return [] }
         if kind == .arrow { return points.count >= 2 ? [points[0], points[points.count - 1]] : [] }
         let b = bounds
         return [b.min, Point(x: b.center.x, y: b.min.y), Point(x: b.max.x, y: b.min.y),
@@ -65,7 +68,7 @@ public struct DrawingShape: Identifiable, Codable, Equatable, Sendable {
         switch kind {
         case .pen:
             return Geometry.isNearPolyline(p, points: points, tolerance: threshold)
-        case .image:
+        case .image, .text, .mosaic:
             return bounds.contains(p)
         case .arrow:
             let vertices = arrowVertices
@@ -112,6 +115,7 @@ public struct DrawingShape: Identifiable, Codable, Equatable, Sendable {
     }
 
     public var isVisible: Bool {
+        if kind == .text { return !(text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) && bounds.width > 0 && bounds.height > 0 }
         if kind == .pen { return points.count > 1 && zip(points, points.dropFirst()).contains { $0 != $1 } }
         if kind == .arrow { return (points.first?.distance(to: points.last ?? .zero) ?? 0) > 2 }
         return bounds.width > 2 && bounds.height > 2

@@ -12,7 +12,7 @@ Open the [latest release](https://github.com/Hazyzh/cursor-highlight/releases/la
 
 **One ZIP supports both Apple Silicon (M-series, arm64) and Intel (x86_64) Macs.** macOS automatically runs the matching architecture; you do not need to choose a chip-specific download. Requires **macOS 13 or later**. Unzip it and move **Cursor Highlight.app** into Applications.
 
-The `.zip.sha256` file is an optional download-integrity checksum, not an installer. You only need the ZIP to install the app. Release builds are ad-hoc signed and not notarized. On first opening, macOS may require per-app approval in **System Settings → Privacy & Security → Open Anyway**; only do this if you trust the release. See [Apple's instructions](https://support.apple.com/en-us/102445).
+The `.zip.sha256` file is an optional download-integrity checksum, not an installer. You only need the ZIP to install the app. New tagged releases use a persistent project self-signed certificate, without Apple Developer ID or notarization. Older releases may use ad-hoc signing; moving to the persistent identity requires a fresh Screen Recording grant. Matching code identity avoids per-build signature changes, but macOS may still require privacy confirmation. On first opening, macOS may require per-app approval in **System Settings → Privacy & Security → Open Anyway**; only do this if you trust the release. See [Apple's instructions](https://support.apple.com/en-us/102445).
 
 ## Usage
 
@@ -22,6 +22,7 @@ The app starts in the menu bar, without enabling login startup. Start a session 
 | --- | --- |
 | Option-X | Resume the last selected mode / end the current session |
 | Option-A | Switch between spotlight and annotation, or start annotation |
+| Control-Command-A | Capture and annotate a region, then copy it to the clipboard |
 | Escape | End the session; keep the menu-bar app running |
 | Option-scroll in spotlight | Resize spotlight while clicks and ordinary scrolling pass through |
 | Scroll in annotation | Resize spotlight |
@@ -37,18 +38,22 @@ Drawing tools and color tiles have full 40-point click targets. Undo groups an e
 
 The toolbar's collapse button hides it as a small, semi-transparent icon in the lower-right corner. Hover to make the icon fully visible and click to restore the controls. Collapsing preserves your mode and annotations, and the collapsed preference is remembered. You can also use **Show Controls** in the menu-bar menu to expand it.
 
-Spotlight passes clicks through to other applications. Annotation accepts input across display overlays. Ordinary operation does not record the screen or install a global keyboard event monitor. A conflicting registered shortcut is reported in the toolbar/settings; menu-bar controls remain available.
+Spotlight passes clicks through to other applications. Annotation accepts input across display overlays. Highlight and annotation need no Screen Recording permission and install no global keyboard event monitor. A conflicting registered shortcut is reported in the toolbar/settings; menu-bar controls remain available.
+
+Press **Control-Command-A**, or choose **Take Screenshot** in the menu bar, then drag to select a region. Use Select to move or replace the crop and its handles to resize it. Add arrows, pen strokes, rectangles, ellipses, mosaic regions and text, with colors, widths, undo/redo and deletion. Hold Shift while drawing an ellipse for a true circle. Drag Mosaic over an area to pixelate it; widths control block size. Text entry starts as one compact line and grows with content. Return commits text; Shift-Return inserts a new line. Click **Copy**, press Return or use Command-C outside text editing to copy the annotated screenshot. Escape cancels without changing the clipboard. Your previous highlight or annotation session resumes afterward.
+
+Screenshots request Screen Recording permission on first use. Images are not automatically saved or uploaded. Select any one connected display; cross-display crops are outside the first version. See the [screenshot specification](docs/features/screenshot/spec.md).
 
 ## Build and open
 
 Built with Swift, AppKit, SwiftUI and Core Animation. Install Xcode or a compatible Apple Command Line Tools toolchain with Swift 6.0 or later:
 
 ```sh
-bash scripts/build-app.sh
+SIGNING_MODE=adhoc bash scripts/build-app.sh
 open 'app_output/native/Cursor Highlight.app'
 ```
 
-Local and automated GitHub release bundles are ad-hoc signed without a paid Apple account. See [contributing and release instructions](CONTRIBUTING.md).
+Maintainer builds and tagged releases default to the same persistent certificate without a paid Apple account. The explicit ad-hoc command above is for contributors without that private identity, not customer updates. See [signing setup and recovery](docs/signing.md). See [contributing and release instructions](CONTRIBUTING.md).
 
 ## Releases
 
@@ -58,7 +63,7 @@ After the native code and workflow are committed/pushed to `main`, pushing a new
 
 ```sh
 swift test
-bash scripts/build-app.sh --debug
+SIGNING_MODE=adhoc bash scripts/build-app.sh --debug
 'app_output/native/Cursor Highlight.app/Contents/MacOS/CursorHighlight' --smoke-test
 ```
 

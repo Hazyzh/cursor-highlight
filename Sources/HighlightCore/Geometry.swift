@@ -32,6 +32,18 @@ public struct Bounds: Equatable, Sendable {
 }
 
 public enum Geometry {
+    /// Keep the original drag corner fixed; fit the square in the selected region in every quadrant.
+    public static func squareEndpoint(from start: Point, to end: Point, within bounds: Bounds? = nil) -> Point {
+        let dx = end.x - start.x, dy = end.y - start.y
+        let sx: Double = dx < 0 ? -1 : 1, sy: Double = dy < 0 ? -1 : 1
+        var side = max(abs(dx), abs(dy))
+        if let bounds {
+            side = max(0, min(side, sx > 0 ? bounds.max.x - start.x : start.x - bounds.min.x,
+                                   sy > 0 ? bounds.max.y - start.y : start.y - bounds.min.y))
+        }
+        return start + Point(x: sx * side, y: sy * side)
+    }
+
     public static func distance(_ p: Point, toSegmentFrom a: Point, to b: Point) -> Double {
         let d = b - a
         let lengthSquared = d.x * d.x + d.y * d.y

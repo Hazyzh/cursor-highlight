@@ -6,11 +6,12 @@ VERSION="$(python3 "$ROOT/scripts/release-version.py" "$1")"
 OUTPUT_DIR="${APP_OUTPUT_DIR:-$ROOT/app_output/native}"
 APP="$OUTPUT_DIR/Cursor Highlight.app"
 
-# This route needs no Apple account, certificate or notarization secrets.
-SIGNING_IDENTITY='' APP_OUTPUT_DIR="$OUTPUT_DIR" bash "$ROOT/scripts/build-app.sh" --universal --version "$VERSION"
+# The same pinned identity is required for every customer update; never fall back to ad-hoc.
+python3 "$ROOT/scripts/signing.py" ready
+SIGNING_MODE=stable APP_OUTPUT_DIR="$OUTPUT_DIR" bash "$ROOT/scripts/build-app.sh" --universal --version "$VERSION"
 lipo "$APP/Contents/MacOS/CursorHighlight" -verify_arch arm64 x86_64
 codesign --verify --strict "$APP"
-codesign -dv "$APP" 2>&1 | grep -q 'Signature=adhoc'
+python3 "$ROOT/scripts/signing.py" verify "$APP"
 for key in CFBundleShortVersionString CFBundleVersion; do
   [[ "$(/usr/libexec/PlistBuddy -c "Print :$key" "$APP/Contents/Info.plist")" == "$VERSION" ]]
 done

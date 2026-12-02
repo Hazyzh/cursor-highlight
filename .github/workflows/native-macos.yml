@@ -45,6 +45,15 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Import persistent release signing identity
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          MACOS_SIGNING_P12_BASE64: ${{ secrets.MACOS_SIGNING_P12_BASE64 }}
+          MACOS_SIGNING_P12_PASSWORD: ${{ secrets.MACOS_SIGNING_P12_PASSWORD }}
+        run: python3 scripts/signing.py import-ci
+      - name: Verify identity across different builds
+        if: startsWith(github.ref, 'refs/tags/')
+        run: python3 scripts/signing.py test-continuity
       - name: Build and package universal app
         env:
           BUILD_REF: ${{ github.ref }}
@@ -53,7 +62,7 @@ jobs:
           if [[ "$BUILD_REF" == refs/tags/* ]]; then
             bash scripts/package-release.sh "$RELEASE_TAG"
           else
-            bash scripts/build-app.sh --universal
+            SIGNING_MODE=adhoc bash scripts/build-app.sh --universal
             lipo 'app_output/native/Cursor Highlight.app/Contents/MacOS/CursorHighlight' -verify_arch arm64 x86_64
             ditto -c -k --keepParent 'app_output/native/Cursor Highlight.app' app_output/native/CursorHighlight-development.zip
           fi
@@ -64,6 +73,9 @@ jobs:
             app_output/native/*.zip
             app_output/native/*.sha256
           if-no-files-found: error
+      - name: Remove temporary signing identity
+        if: always() && startsWith(github.ref, 'refs/tags/')
+        run: python3 scripts/signing.py clean-ci
 
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')

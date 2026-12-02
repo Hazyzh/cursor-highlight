@@ -5,6 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CONFIGURATION=release
 UNIVERSAL=false
 APP_VERSION=""
+SIGNING_MODE="${SIGNING_MODE:-stable}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --debug) CONFIGURATION=debug ;;
@@ -19,6 +20,12 @@ while [[ $# -gt 0 ]]; do
 done
 
 cd "$ROOT"
+case "$SIGNING_MODE" in
+  stable) python3 "$ROOT/scripts/signing.py" ready ;;
+  adhoc) ;;
+  developer-id) : "${SIGNING_IDENTITY:?Set SIGNING_IDENTITY for Developer ID signing}" ;;
+  *) echo "Unsupported SIGNING_MODE: $SIGNING_MODE" >&2; exit 2 ;;
+esac
 TASK_BUILD_DIR="${SWIFT_BUILD_DIR:-$ROOT/.build}"
 OUTPUT_DIR="${APP_OUTPUT_DIR:-$ROOT/app_output/native}"
 APP="$OUTPUT_DIR/Cursor Highlight.app"
@@ -54,7 +61,9 @@ done
 iconutil -c icns "$TASK_ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 plutil -lint "$APP/Contents/Info.plist"
 
-if [[ -n "${SIGNING_IDENTITY:-}" ]]; then
+if [[ "$SIGNING_MODE" == stable ]]; then
+  python3 "$ROOT/scripts/signing.py" sign "$APP"
+elif [[ "$SIGNING_MODE" == developer-id ]]; then
   codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$APP"
 else
   codesign --force --sign - "$APP"

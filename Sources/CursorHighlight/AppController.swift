@@ -40,6 +40,8 @@ final class AppController: NSObject, ObservableObject {
     private var previousApplication: NSRunningApplication?
     private var lastExternalApplication: NSRunningApplication?
     private var displayFrames: [UInt32: NSRect] = [:]
+    let screenshot = ScreenshotController()
+    private var screenshotHiddenWindows: [NSWindow] = []
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -49,6 +51,26 @@ final class AppController: NSObject, ObservableObject {
 
     func start() {
         rememberExternalApplication()
+        screenshot.onSuspend = { [weak self] in
+            guard let self else { return }
+            self.stopTracking()
+            self.panels.forEach { ($0.contentView as? OverlayView)?.stopAnimations() }
+            self.screenshotHiddenWindows = (self.panels + [self.toolbar, self.compactToolbar, self.settingsWindow].compactMap { $0 }).filter(\.isVisible)
+            self.screenshotHiddenWindows.forEach { $0.orderOut(nil) }
+            _ = self.hotkeys.register(.escape)
+        }
+        screenshot.onFinish = { [weak self] in
+            guard let self else { return }
+            self.screenshotHiddenWindows.forEach { $0.orderFrontRegardless() }
+            self.screenshotHiddenWindows.removeAll()
+            if self.session.mode == .off { self.hotkeys.unregister(.escape) }
+            self.startTracking()
+            self.refreshSpotlights()
+            if self.session.mode == .annotate {
+                self.panelUnderCursor?.makeKeyAndOrderFront(nil)
+                self.panelUnderCursor?.makeFirstResponder(self.panelUnderCursor?.contentView)
+            }
+        }
         annotationKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard event.charactersIgnoringModifiers?.lowercased() == "z" else { return event }
             let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
@@ -56,7 +78,7 @@ final class AppController: NSObject, ObservableObject {
             let isRedo = modifiers == [.command, .shift]
             guard isUndo || isRedo else { return event }
             let handled = MainActor.assumeIsolated {
-                guard let self, self.session.mode == .annotate else { return false }
+                guard let self, !self.screenshot.isActive, self.session.mode == .annotate else { return false }
                 if isRedo { self.redoDrawing() } else { self.undoDrawing() }
                 return true
             }
@@ -66,17 +88,25 @@ final class AppController: NSObject, ObservableObject {
             switch command {
             case .toggle: self?.toggle()
             case .annotate: self?.toggleAnnotation()
-            case .escape: self?.setMode(.off)
+            case .escape:
+                if self?.screenshot.isActive == true { self?.screenshot.finish() }
+                else { self?.setMode(.off) }
+            case .screenshot: self?.takeScreenshot()
             }
         }
         let toggleRegistered = hotkeys.register(.toggle)
         let annotateRegistered = hotkeys.register(.annotate)
-        if !toggleRegistered || !annotateRegistered {
-            statusMessage = "A shortcut is in use. Use the menu bar controls or release Option-X / Option-A in the other app."
+        let screenshotRegistered = hotkeys.register(.screenshot)
+        if !toggleRegistered || !annotateRegistered || !screenshotRegistered {
+            statusMessage = "A shortcut is in use. Use the menu bar controls or release Option-X / Option-A / Control-Command-A in the other app."
         }
-        observe(NSApplication.didChangeScreenParametersNotification, center: .default) { [weak self] in self?.rebuildDisplays() }
+        observe(NSApplication.didChangeScreenParametersNotification, center: .default) { [weak self] in
+            self?.screenshot.finish()
+            self?.rebuildDisplays()
+        }
         observe(NSWorkspace.willSleepNotification, center: NSWorkspace.shared.notificationCenter) { [weak self] in
             guard let self else { return }
+            self.screenshot.finish(restoreFocus: false)
             self.sleeping = true
             self.stopTracking()
             self.panels.forEach { ($0.contentView as? OverlayView)?.stopAnimations() }
@@ -88,6 +118,9 @@ final class AppController: NSObject, ObservableObject {
             self.startTracking()
         }
         observe(NSApplication.didBecomeActiveNotification, center: .default) { [weak self] in self?.refreshLoginStatus() }
+        observe(NSApplication.didResignActiveNotification, center: .default) { [weak self] in
+            self?.screenshot.finish(restoreFocus: false)
+        }
         observe(NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, center: NSWorkspace.shared.notificationCenter) { [weak self] in
             self?.refreshSpotlights()
         }
@@ -97,6 +130,7 @@ final class AppController: NSObject, ObservableObject {
         }
         observe(NSWorkspace.sessionDidResignActiveNotification, center: NSWorkspace.shared.notificationCenter) { [weak self] in
             guard let self else { return }
+            self.screenshot.finish(restoreFocus: false)
             self.sessionActive = false
             self.stopTracking()
             self.refreshSpotlights()
@@ -109,6 +143,7 @@ final class AppController: NSObject, ObservableObject {
         }
         observe(NSWorkspace.screensDidSleepNotification, center: NSWorkspace.shared.notificationCenter) { [weak self] in
             guard let self else { return }
+            self.screenshot.finish(restoreFocus: false)
             self.sleeping = true
             self.stopTracking()
             self.panels.forEach { ($0.contentView as? OverlayView)?.stopAnimations() }
@@ -130,6 +165,7 @@ final class AppController: NSObject, ObservableObject {
     }
 
     func stop() {
+        screenshot.finish(restoreFocus: false)
         setMode(.off)
         hotkeys.stop()
         if let annotationKeyMonitor { NSEvent.removeMonitor(annotationKeyMonitor); self.annotationKeyMonitor = nil }
@@ -143,8 +179,12 @@ final class AppController: NSObject, ObservableObject {
 
     func toggle() { setMode(session.mode == .off ? preferences.lastMode : .off) }
     func toggleAnnotation() { setMode(session.mode == .annotate ? .spotlight : .annotate) }
+    func takeScreenshot() { screenshot.start() }
+    var canUndoDrawing: Bool { screenshot.isActive ? screenshot.canUndo : session.mode == .annotate && session.document.canUndo }
+    var canRedoDrawing: Bool { screenshot.isActive ? screenshot.canRedo : session.mode == .annotate && session.document.canRedo }
 
     func setMode(_ mode: SessionMode) {
+        screenshot.finish()
         let oldMode = session.mode
         if oldMode == .off && mode != .off {
             let active = NSWorkspace.shared.frontmostApplication
@@ -246,7 +286,7 @@ final class AppController: NSObject, ObservableObject {
     }
 
     private func startTracking() {
-        guard session.mode != .off, !sleeping, sessionActive, timer == nil else { return }
+        guard session.mode != .off, !screenshot.isActive, !sleeping, sessionActive, timer == nil else { return }
         let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateCursor() }
         }
@@ -315,11 +355,13 @@ final class AppController: NSObject, ObservableObject {
     func deleteSelection() { session.document.deleteSelection(); refreshAnnotations() }
     func clearDrawing() { session.document.clear(); refreshAnnotations() }
     func undoDrawing() {
+        if screenshot.isActive { screenshot.undo(); return }
         guard session.mode == .annotate else { return }
         session.document.undo()
         refreshAnnotations()
     }
     func redoDrawing() {
+        if screenshot.isActive { screenshot.redo(); return }
         guard session.mode == .annotate else { return }
         session.document.redo()
         refreshAnnotations()
@@ -437,6 +479,7 @@ final class AppController: NSObject, ObservableObject {
     }
 
     func showSettings() {
+        screenshot.finish()
         if session.mode != .off { setMode(.off) }
         rememberExternalApplication()
         refreshLoginStatus()

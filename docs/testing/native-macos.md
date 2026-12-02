@@ -34,6 +34,21 @@ The smoke test checks trail mode/option visibility, perceptible strokes during r
 - [ ] Update check: offline, non-200 response, invalid JSON/version, equal/older release and newer release. No download/install happens without navigating to Releases.
 - [ ] VoiceOver labels and keyboard interaction for toolbar/settings; light/dark appearances and increased display scaling.
 
+## Screenshot acceptance
+
+The screenshot smoke test uses generated pixels and does not request screen access or replace the general clipboard; PNG/TIFF writes and image decoding use an isolated temporary pasteboard. It runs as part of `--smoke-test`; `--snapshot-directory` adds `screenshot-editor.png` and `screenshot-export.png`. Core crop/history rules are in `ScreenshotTests`. The checks below require actual desktop interaction; do not infer them from synthetic rendering.
+
+Local implementation evidence: all 52 core tests passed using the workstation's existing temporary toolchain compatibility configuration. The bundled debug application passed both the screenshot and existing native AppKit smoke tests, including isolated PNG/TIFF write/read, crop dimensions/orientation, Shift-circle constraints, compact text entry growth, and mosaic pixel replacement with undo/redo. The generated editor/export images were visually inspected, and strict ad-hoc signature verification passed. These results do not verify a real permission grant, physical hotkeys, pasting into other apps or mixed-DPI capture.
+
+- [ ] Control-Command-A and the menu's Take Screenshot work from another app and from an active highlight/annotation session. A conflicting hotkey produces feedback and leaves the menu entry usable.
+- [ ] First use requests Screen Recording permission. Reject, grant, revoke and relaunch as macOS requires. Highlight/annotation remain usable without capture permission. No incomplete editor or hidden controls remain after failure.
+- [ ] Screens freeze with this app's overlays and toolbar hidden. Select in any drag direction, move the crop, resize all eight handles, cross the opposite corner, replace the crop and try tiny selections. Check native-pixel dimension labels and sharpness at 1× / 2×.
+- [ ] Draw every tool/color/width, move/resize existing annotations, delete, undo/redo and change the crop after adding annotations. Hold/release Shift during ellipse drags in all directions and at crop edges: only Shift-constrained drags produce a true circle. Use Mosaic on detailed text/images at all block sizes; verify pixelation persists in PNG/TIFF and undo restores detail. Add Chinese using an IME, Latin text, multiple lines with Shift-Return and blank text. Text entry starts as one compact line, expands to fit content, and remains inside the crop. Return commits text, and candidate confirmation must not prematurely finish editing.
+- [ ] Copy via button, Return and Command-C. Paste into Preview, Notes and a chat app: exact crop, original orientation, sharp text and annotations, no dimming, border, selection handles, dimensions or controls. During text editing, Command-C copies selected text instead.
+- [ ] Seed the clipboard, cancel with Esc and the button, and confirm it is untouched. Confirm text typing undo stays in the text editor, while drawing undo stays in the screenshot document.
+- [ ] Start with an existing annotation and undo history; copy/cancel the screenshot and confirm original mode, controls/collapsed state, drawing, history and appropriate foreground focus return.
+- [ ] Two displays, negative/vertical origins and mixed DPI: select either display and switch to the other. Only the last display's edit is retained. Disconnect/rearrange a display, sleep, lock, switch apps or quit during both capture preparation and editing: no stale snapshot windows, stuck Escape binding or lost original drawing.
+
 ## Performance comparison
 
 Use the same machine, resolution/scaling and measurement duration for native and `codex/init`. Record app/installed size, memory footprint and CPU in Activity Monitor or Instruments for: menu-bar idle; spotlight tracking with ring disabled; static cursor with ring animation; many annotations; repeated open/close and image paste/clear. Do not compare a debug native build with a release Electron build. Attach measurements to #17 before claiming an improvement. Check that idle/off has no tracking timer and unchanged cursor positions do not redraw annotations.
@@ -51,6 +66,12 @@ The workstation's Command Line Tools installation contains stale private Manifes
 The checked-in checklist is intentionally unmarked until observed on the relevant hardware. Development builds and source tests alone do not prove mixed-DPI, fullscreen, login startup, Intel/Apple Silicon runtime parity, performance improvements or Gatekeeper acceptance.
 
 For the current ad-hoc release route, verify the tag-stamped bundle versions, both architectures, strict signature integrity and archive checksum, then test a downloaded archive on a separate machine and document any per-app Gatekeeper approval. Developer ID signing/notarization is an optional future route, not a prerequisite for these GitHub Releases. Follow [distribution instructions](../../CONTRIBUTING.md). Keep #17 open until the remaining acceptance evidence is attached and reviewed.
+
+## Stable signing checks
+
+Run `python3 scripts/signing.py test-continuity` to compile and sign two different native programs, compare their embedded certificate-pinned identity and verify compatibility in both directions. Run `python3 scripts/signing.py verify <app>` on the installed/package copy. The local two-program check passed with different binaries and identical designated requirements. All 20 release/signing tooling tests and the fixed-certificate app smoke test passed. A local Universal package was built, extracted, and checked for checksum, both architectures and strict certificate-pinned signature; its designated requirement matched the installed app. These checks do not prove OS authorization survives a real installed upgrade. Authorize one stable-signed version and test a second signed version without resetting TCC, including on a separate customer machine.
+
+The previous ad-hoc evidence above describes earlier builds. New customer packages require the pinned persistent certificate; see [signing and recovery](../signing.md). GitHub Secrets are configured, but the changed workflow requires committing/pushing and an actual hosted tag run before claiming release validation.
 
 ## Release pipeline checks
 

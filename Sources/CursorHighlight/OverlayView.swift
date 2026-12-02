@@ -32,7 +32,7 @@ final class OverlayView: NSView {
     let cursorTrailRenderer = CursorTrailRenderer()
     var cursorEffectLayer: CALayer { cursorTrailRenderer.layer }
     private let annotationLayer = CALayer()
-    private var imageCache: [UUID: NSImage] = [:]
+    private let renderer = AnnotationRenderer()
     private var tracking: NSTrackingArea?
     override var acceptsFirstResponder: Bool { true }
 
@@ -123,8 +123,7 @@ final class OverlayView: NSView {
     }
 
     func invalidateAnnotations() {
-        let ids = Set(controller?.session.document.shapes.map(\.id) ?? [])
-        imageCache = imageCache.filter { ids.contains($0.key) }
+        renderer.retainImages(in: controller?.session.document.shapes ?? [])
         annotationLayer.setNeedsDisplay()
     }
 
@@ -170,7 +169,7 @@ extension OverlayView: @preconcurrency CALayerDelegate {
         context.saveGState()
         context.translateBy(x: -displayFrame.minX, y: -displayFrame.minY)
         for shape in controller.session.document.shapes {
-            render(shape, in: context)
+            renderer.render(shape, in: context)
         }
         if controller.session.mode == .annotate, let shape = controller.session.document.selection {
             context.setFillColor(NSColor.white.cgColor)
@@ -190,32 +189,4 @@ extension OverlayView: @preconcurrency CALayerDelegate {
         context.restoreGState()
     }
 
-    private func render(_ shape: DrawingShape, in context: CGContext) {
-        context.saveGState()
-        defer { context.restoreGState() }
-        context.setStrokeColor(shape.color.native.cgColor)
-        context.setFillColor(shape.color.native.cgColor)
-        context.setLineWidth(shape.lineWidth)
-        context.setLineCap(.round); context.setLineJoin(.round)
-        let b = shape.bounds
-        let rect = CGRect(x: b.min.x, y: b.min.y, width: b.width, height: b.height)
-        let path = CGMutablePath()
-        switch shape.kind {
-        case .rectangle: context.stroke(rect)
-        case .ellipse: context.strokeEllipse(in: rect)
-        case .pen, .arrow:
-            let vertices = shape.kind == .arrow ? shape.arrowVertices : shape.points
-            guard let first = vertices.first else { return }
-            path.move(to: first.cgPoint)
-            for vertex in vertices.dropFirst() { path.addLine(to: vertex.cgPoint) }
-            if shape.kind == .arrow { path.closeSubpath() }
-            context.addPath(path)
-            if shape.kind == .arrow { context.fillPath() } else { context.strokePath() }
-        case .image:
-            if imageCache[shape.id] == nil, let data = shape.imageData { imageCache[shape.id] = NSImage(data: data) }
-            if let image = imageCache[shape.id], let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
-                context.draw(cg, in: rect)
-            }
-        }
-    }
 }

@@ -12,7 +12,7 @@
 
 **一个 ZIP 安装包同时支持 Apple 芯片（M 系列、arm64）和 Intel（x86_64）Mac**，macOS 会自动选择对应架构，无需区分下载版本。需要 **macOS 13 或更新版本**。解压后，将 **Cursor Highlight.app** 拖入“应用程序”文件夹。
 
-`.zip.sha256` 是可选的下载完整性校验文件，不是安装包；正常安装只需下载 ZIP。发布包采用 ad-hoc 临时签名，未经 Apple 公证。首次打开时，macOS 可能要求你在“系统设置 → 隐私与安全性”中允许打开此应用；请仅在信任该版本时操作。详见 [Apple 打开应用说明](https://support.apple.com/zh-cn/102445)。
+`.zip.sha256` 是可选的下载完整性校验文件，不是安装包；正常安装只需下载 ZIP。后续发布包采用固定的项目自签名证书，未经 Apple Developer ID 签名或 Apple 公证。旧版可能采用临时签名，迁移到固定证书时需重新授予屏幕录制权限；后续复用同一身份，避免每次构建改变签名，但系统仍可能要求隐私确认。首次打开时，macOS 可能要求你在“系统设置 → 隐私与安全性”中允许打开此应用；请仅在信任该版本时操作。详见 [Apple 打开应用说明](https://support.apple.com/zh-cn/102445)。
 
 ## 使用
 
@@ -22,6 +22,7 @@
 | --- | --- |
 | Option-X | 恢复上次使用的模式 / 结束当前会话 |
 | Option-A | 切换高亮与标注模式，或开始标注 |
+| Control-Command-A | 唤起区域截图，完成后复制到剪贴板 |
 | Escape | 结束当前会话，保留菜单栏应用运行 |
 | 高亮模式下 Option + 滚轮 | 调整聚光区域大小；普通点击和滚动继续传递给其他应用 |
 | 标注模式下滚轮 | 调整聚光区域大小 |
@@ -37,18 +38,22 @@
 
 点击工具栏的收起按钮，可以将面板收为右下角的半透明小图标。悬停时图标恢复不透明，点击即可展开；收起状态会被记住，并保留当前模式和标注。也可从菜单栏选择 **Show Controls** 展开面板。
 
-高亮模式下的点击会穿透到其他应用，标注模式则在屏幕覆盖层接收输入。正常使用不会录屏，也不会安装全局键盘事件监听器。快捷键注册冲突会在工具栏或设置中提示，此时仍可使用菜单栏操作。
+高亮模式下的点击会穿透到其他应用，标注模式则在屏幕覆盖层接收输入。高亮和屏幕标注不需要屏幕录制权限，也不会安装全局键盘事件监听器。快捷键注册冲突会在工具栏或设置中提示，此时仍可使用菜单栏操作。
+
+按 **Control-Command-A**，或从菜单栏选择 **Take Screenshot**，拖拽框选截图区域。Select 工具可移动或重新框选，边缘控制点可调整选区。支持箭头、画笔、矩形、椭圆、马赛克和文字，以及颜色、粗细、撤销、重做和删除。椭圆拖拽时按住 Shift 可画正圆；马赛克拖拽覆盖要打码的区域，粗细可调像素块大小。文字输入框从单行开始，随内容增大；Return 提交，Shift-Return 换行；提交后点击 **Copy**、按 Return 或 Command-C，将截图与标注复制到剪贴板。Esc 取消，保留原剪贴板。截图结束后恢复原有高亮或标注会话。
+
+首次截图需要在系统设置中允许屏幕录制权限；应用不会自动保存或上传截图。多显示器可任选一块框选，首版不跨屏拼接。完整范围见[截图功能需求](docs/features/screenshot/spec.md)。
 
 ## 本地构建与运行
 
 项目使用 Swift、AppKit、SwiftUI 和 Core Animation。安装 Xcode 或兼容的 Apple Command Line Tools，要求 Swift 6.0 或更新版本：
 
 ```sh
-bash scripts/build-app.sh
+SIGNING_MODE=adhoc bash scripts/build-app.sh
 open 'app_output/native/Cursor Highlight.app'
 ```
 
-本地构建和 GitHub 自动发布均采用 ad-hoc 临时签名，无需付费 Apple 开发者账号。更多说明见 [贡献与发布指南](CONTRIBUTING.md)。
+维护者本地构建与 GitHub 标签发布默认复用固定证书，无需付费 Apple 开发者账号。上面的显式 ad-hoc 命令供没有项目私钥的贡献者临时开发使用，不能作为客户更新包；配置与恢复见[签名说明](docs/signing.md)。更多说明见 [贡献与发布指南](CONTRIBUTING.md)。
 
 ## 发布
 
@@ -58,7 +63,7 @@ open 'app_output/native/Cursor Highlight.app'
 
 ```sh
 swift test
-bash scripts/build-app.sh --debug
+SIGNING_MODE=adhoc bash scripts/build-app.sh --debug
 'app_output/native/Cursor Highlight.app/Contents/MacOS/CursorHighlight' --smoke-test
 ```
 
