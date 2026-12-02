@@ -26,7 +26,7 @@ if mode == 'highlight':
     parts = [p.read_text() for p in files]
 else:
     files = [root/'Sources/HighlightCore'/name for name in ['Geometry.swift','DrawingShape.swift','DrawingDocument.swift','ScreenshotSelection.swift']]
-    files += [root/'Sources/CursorHighlight'/name for name in ['AnnotationRenderer.swift','ScreenshotFrameRenderer.swift','ScreenshotWindowTarget.swift','ScreenshotView.swift']]
+    files += [root/'Sources/CursorHighlight'/name for name in ['AnnotationRenderer.swift','ScreenshotFrameRenderer.swift','ScreenshotWindowTarget.swift','ScreenshotFeedback.swift','ScreenshotView.swift']]
     parts = [(root/'Sources/CursorHighlight/OverlayView.swift').read_text().split('@MainActor\nfinal class OverlayView',1)[0]]
     parts += [p.read_text() for p in files]
 parts += [(root/'scripts/demo-canvas.swift').read_text(), (root/f'scripts/{mode}-demo.swift').read_text()]

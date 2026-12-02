@@ -17,11 +17,11 @@ A native macOS menu-bar app for cursor highlighting, screen annotation, and scre
 
 ## Screenshot demo
 
-![Select a window, annotate it, and copy the screenshot](readmeStatic/screenshot_demo.gif)
+![Select a window, annotate and confirm a screenshot was copied](readmeStatic/screenshot_demo.gif)
 
 - **Capture:** press **Control-Command-A**, hover and click a window, or drag to select any region.
 - **Annotate:** add arrows, rectangles, ellipses, pen strokes, text and mosaic redaction, with undo/redo.
-- **Copy:** click Copy, press Enter, or double-click the selected image, then paste into another app.
+- **Copy:** click Copy, press Enter, or double-click the selected image. A thumbnail with a checkmark confirms it is on the clipboard, ready to paste into another app.
 - **Style:** new installations include a compact white frame, rounded corners and a soft shadow by default; change this in Settings.
 
 Both demos use fictional sample content. Capture and mode shortcuts are configurable in **Settings → Keyboard Shortcuts**.

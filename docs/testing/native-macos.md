@@ -96,7 +96,7 @@ Automated commands above plus manual evidence attached to [#17](https://github.c
 
 ## README animations
 
-`bash scripts/make-screenshot-demo.sh` creates `readmeStatic/screenshot_demo.gif` from the actual screenshot editor and fictional sample content. It requires a macOS Swift toolchain and `ffmpeg`. The standalone renderer drives window selection, rectangle/arrow/mosaic/text tools and Copy through AppKit, uses an isolated pasteboard, and never captures the desktop or changes app preferences. PNG frames stay under ignored `app_output/screenshot-demo-frames`; frame count limits prevent stale frames from entering a regenerated GIF.
+`bash scripts/make-screenshot-demo.sh` creates `readmeStatic/screenshot_demo.gif` from the actual screenshot editor and fictional sample content. It requires a macOS Swift toolchain and `ffmpeg`. The standalone renderer drives window selection, rectangle/arrow/mosaic/text tools and Copy through AppKit, uses an isolated pasteboard, and never captures the desktop or changes app preferences. Its ending uses the exact exported image and the production feedback card/layout, with deterministic frames showing collection into the bottom-right thumbnail, a two-second confirmation, and automatic dismissal. PNG frames stay under ignored `app_output/screenshot-demo-frames`; frame count limits prevent stale frames from entering a regenerated GIF.
 
 Inspect the hover, annotation and final export frames before committing the GIF. Confirm labels remain readable at README width, annotations do not obscure the sample text, the optional frame is visible and the animation loops. This documentation renderer is not part of the distributed app and does not replace the screenshot acceptance checks above.
 
