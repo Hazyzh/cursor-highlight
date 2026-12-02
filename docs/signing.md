@@ -41,7 +41,7 @@ The command sends `MACOS_SIGNING_P12_BASE64` and `MACOS_SIGNING_P12_PASSWORD` ov
 
 The [workflow](../.github/workflows/native-macos.yml) imports credentials only on tag builds, checks the imported certificate against the public policy, and runs the two-version continuity check. Its temporary keychain and P12/password files are removed on success or failure. Build-machine trust is limited to code signing on a disposable GitHub-hosted runner. PR/main artifacts do not receive signing secrets and are explicitly ad-hoc development builds, not customer updates.
 
-Missing Secrets, wrong passwords, a different certificate or ad-hoc output MUST fail the tag build; there is no silent fallback. The package is checked on macOS before being handed to the existing draft/upload/publish process. [Release notes](../scripts/publish-release.sh) keep the download visible and place Chinese/English installation guidance, the signer fingerprint and generated changelog in separate collapsed sections. The installation guidance still discloses the lack of Apple notarization.
+Missing Secrets, wrong passwords, a different certificate or ad-hoc output MUST fail the tag build; there is no silent fallback. The package is checked on macOS before being handed to the existing draft/upload/publish process. [Release notes](../scripts/publish-release.sh) use English by default, matching the README. They keep the download visible and place installation guidance, the Chinese translation, the signer fingerprint and generated changelog in separate collapsed sections. The installation guidance still discloses the lack of Apple notarization.
 
 ## Verification
 
