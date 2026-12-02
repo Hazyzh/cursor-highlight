@@ -13,40 +13,59 @@ EXPECTED="$(shasum -a 256 "$ARTIFACT_DIR/$ASSET" | cut -d ' ' -f 1)  $ASSET"
 
 NOTES="$(mktemp)"
 trap 'rm -f "$NOTES"' EXIT
+REPOSITORY="${GH_REPO:-Hazyzh/cursor-highlight}"
+DOWNLOAD_URL="https://github.com/$REPOSITORY/releases/download/$TAG"
 cat > "$NOTES" <<EOF
-## 中文说明
+**[下载 macOS 通用版 / Download for macOS]($DOWNLOAD_URL/$ASSET)**
 
-原生 macOS 鼠标高亮与屏幕标注工具，支持 **macOS 13 或更新版本**。
+macOS 13+ · Apple Silicon / Intel · Universal ZIP
 
-**只需下载 ${ASSET}，一个 ZIP 安装包同时支持 Apple 芯片（M 系列、arm64）和 Intel（x86_64）Mac。** macOS 会自动选择对应架构，无需区分下载版本。
+<details>
+<summary>中文：安装与权限说明</summary>
 
-解压后，将 **Cursor Highlight.app** 拖入“应用程序”文件夹。**$ASSET.sha256** 是可选的下载完整性校验文件，不是安装包，安装应用无需下载它。
+1. 解压 ZIP，将 **Cursor Highlight.app** 拖入“应用程序”文件夹。一个安装包同时支持 Apple 芯片和 Intel Mac。
+2. 使用固定的项目自签名证书，**未经 Apple Developer ID 签名或 Apple 公证**。首次打开可能需要在“系统设置 → 隐私与安全性 → 仍要打开”中允许。仅在信任该版本时操作；受管理的 Mac 可能不允许手动放行。[打开说明](https://support.apple.com/zh-cn/102445)
+3. 更新复用同一证书和应用身份；从旧临时签名版迁移时，屏幕录制权限需重新授权。macOS 仍可能根据自身策略要求再次确认。
+4. 应用内 **Check for Updates** 会打开发布页，下载和替换需手动完成。\`.sha256\` 仅用于可选的完整性校验，安装无需下载。
 
-此版本使用**固定的项目自签名证书**，不是 ad-hoc 临时签名，**未经 Apple Developer ID 签名或 Apple 公证**。后续版本复用同一证书和应用身份；从旧临时签名版迁移时，屏幕录制权限需要重新授权一次。系统仍可能根据自身策略要求再次确认，不能承诺永久免授权。
+</details>
 
-证书 SHA-256 指纹：\`$SIGNING_FINGERPRINT\`。首次尝试打开后，macOS 可能要求你在“**系统设置 → 隐私与安全性 → 仍要打开**”中允许此应用。请仅在信任该版本时操作；受组织管理的 Mac 可能不允许手动放行。详见 [Apple 打开应用说明](https://support.apple.com/zh-cn/102445)，无需全局关闭 Gatekeeper，也无需将证书安装为系统根证书。
+<details>
+<summary>English: installation and permissions</summary>
 
-应用内的 **Check for Updates（检查更新）** 会在发现较新的稳定版本时提示并打开 GitHub Releases；下载和替换应用仍需手动完成。
+1. Unzip and move **Cursor Highlight.app** into Applications. Requires **macOS 13+**; one ZIP supports Apple Silicon and Intel.
+2. Signed with a persistent project self-signed certificate; **not Developer ID signed or notarized by Apple**. On first opening, macOS may require **System Settings → Privacy & Security → Open Anyway**. Only approve releases you trust; managed Macs may prohibit overrides. [Opening instructions](https://support.apple.com/en-us/102445)
+3. Updates keep the same signing identity. Migrating from an older ad-hoc build requires a fresh Screen Recording grant; macOS may still request privacy confirmation.
+4. **Check for Updates** opens the release page; download and replacement remain manual. The \`.sha256\` file is optional and is not an installer.
 
-## English
+</details>
 
-Native Cursor Highlight for **macOS 13 or later**.
+<details>
+<summary>签名与校验 / Signature and checksums</summary>
 
-**Download only $ASSET. One ZIP supports both Apple Silicon (M-series, arm64) and Intel (x86_64) Macs.** macOS automatically runs the matching architecture; you do not need to choose a chip-specific download.
+固定证书 SHA-256 / Persistent certificate SHA-256:
 
-Unzip it and move **Cursor Highlight.app** into Applications. The accompanying **$ASSET.sha256** file is an optional download-integrity checksum, not an installer; it is not required to install the app.
+\`$SIGNING_FINGERPRINT\`
 
-This build uses a **persistent project self-signed certificate**, rather than ad-hoc signing. It is **not Developer ID signed or notarized by Apple**. Updates retain the same certificate and designated app identity. Migrating from an older ad-hoc build requires a fresh Screen Recording grant. macOS may still require additional confirmation under its own privacy policies; uninterrupted authorization is not guaranteed.
+[ZIP SHA-256 校验文件 / Download checksum]($DOWNLOAD_URL/$ASSET.sha256)
 
-Certificate SHA-256: \`$SIGNING_FINGERPRINT\`. After attempting to open the app, macOS may require you to approve this specific app in **System Settings → Privacy & Security → Open Anyway**. Only do this if you trust this release; managed Macs may prohibit overrides. See [Apple's instructions](https://support.apple.com/en-us/102445). Do not disable Gatekeeper globally or install the certificate as a system root.
-
-The app's **Check for Updates** opens GitHub Releases when a newer stable release is available; downloading and replacing the app remains manual.
+</details>
 EOF
 
 if DRAFT="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)"; then
   [[ "$DRAFT" == true ]] || { echo "Release $TAG is already published; refusing to replace its assets. Use a new version tag." >&2; exit 1; }
 else
-  gh release create "$TAG" --verify-tag --draft --title "Cursor Highlight $VERSION" --notes-file "$NOTES" --generate-notes
+  CHANGELOG="$(gh api --method POST "repos/$REPOSITORY/releases/generate-notes" -f "tag_name=$TAG" --jq .body)"
+  cat >> "$NOTES" <<EOF
+
+<details>
+<summary>完整变更 / Full changelog</summary>
+
+$CHANGELOG
+
+</details>
+EOF
+  gh release create "$TAG" --verify-tag --draft --title "Cursor Highlight $VERSION" --notes-file "$NOTES"
 fi
 # An upload failure leaves a draft; /releases/latest cannot advertise incomplete assets.
 gh release upload "$TAG" "$ARTIFACT_DIR/$ASSET" "$ARTIFACT_DIR/$ASSET.sha256" --clobber

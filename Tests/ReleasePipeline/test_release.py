@@ -61,6 +61,8 @@ import json, os, sys
 with open(os.environ["GH_TEST_CALLS"], "a") as log:
     log.write(json.dumps(sys.argv[1:]) + "\\n")
 command = sys.argv[1:3]
+if sys.argv[1] == "api":
+    print("## Changes")
 if command == ["release", "view"]:
     state = os.environ.get("GH_TEST_STATE", "missing")
     if state == "missing": sys.exit(1)
@@ -81,7 +83,7 @@ if command == ["release", "upload"] and os.environ.get("GH_TEST_FAIL_UPLOAD"):
     def test_create_as_draft_upload_then_publish(self):
         result = self.run_publish()
         self.assertEqual(result.returncode, 0, result.stderr)
-        commands = self.commands()
+        commands = [c for c in self.commands() if c[0] == "release"]
         self.assertEqual([c[1] for c in commands], ["view", "create", "upload", "edit"])
         self.assertIn("--draft", commands[1])
         self.assertIn("--verify-tag", commands[1])
