@@ -93,8 +93,10 @@ Workflow validation and local packaging do not prove a hosted Actions run or a l
 
 Automated commands above plus manual evidence attached to [#17](https://github.com/Hazyzh/cursor-highlight/issues/17). Review focus is input ownership, display coordinates, monitor cleanup and signed distribution. Rollback uses `codex/init` as described in [ADR-0001](../adr/0001-native-macos.md).
 
-## README screenshot animation
+## README animations
 
 `bash scripts/make-screenshot-demo.sh` creates `readmeStatic/screenshot_demo.gif` from the actual screenshot editor and fictional sample content. It requires a macOS Swift toolchain and `ffmpeg`. The standalone renderer drives window selection, rectangle/arrow/mosaic/text tools and Copy through AppKit, uses an isolated pasteboard, and never captures the desktop or changes app preferences. PNG frames stay under ignored `app_output/screenshot-demo-frames`; frame count limits prevent stale frames from entering a regenerated GIF.
 
 Inspect the hover, annotation and final export frames before committing the GIF. Confirm labels remain readable at README width, annotations do not obscure the sample text, the optional frame is visible and the animation loops. This documentation renderer is not part of the distributed app and does not replace the screenshot acceptance checks above.
+
+`bash scripts/make-highlight-demo.sh` replaces the legacy highlight GIF with a matching animation using the same 960 × 700 canvas, sample workspace, captions and 12 fps cadence. It renders the actual overlay, control view and trail model with isolated preferences, without starting global input tracking or creating real desktop overlays. Check spotlight movement, resize steps, visible movement trails and their disappearance after stopping. The shared implementation is in `scripts/make-demo.sh` and `scripts/demo-canvas.swift`; both public wrapper commands remain available.

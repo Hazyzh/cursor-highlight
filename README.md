@@ -4,6 +4,17 @@ English · [简体中文](README.zh-CN.md)
 
 A native macOS menu-bar app for cursor highlighting, screen annotation, and screenshots. Help people follow your cursor during screen sharing, or capture a window or region, annotate it, and copy it to the clipboard.
 
+**[Download for macOS](https://github.com/Hazyzh/cursor-highlight/releases/latest)** · Apple Silicon / Intel · macOS 13+
+
+## Cursor highlight demo
+
+![Follow the cursor, resize the spotlight, and show a fading trail](readmeStatic/cursor_highlight_demo.gif)
+
+- **Focus:** press **Option-X** to start highlighting; the spotlight follows your cursor while clicks pass through.
+- **Resize:** hold **Option** and scroll to adjust the spotlight around a detail or a larger area.
+- **Follow:** enable the optional cursor trail to make movement easier to track; it fades when you stop.
+- **Finish:** press **Escape** to end the session and keep the menu-bar app ready.
+
 ## Screenshot demo
 
 ![Select a window, annotate it, and copy the screenshot](readmeStatic/screenshot_demo.gif)
@@ -13,14 +24,7 @@ A native macOS menu-bar app for cursor highlighting, screen annotation, and scre
 - **Copy:** click Copy, press Enter, or double-click the selected image, then paste into another app.
 - **Style:** optionally add a compact white frame, rounded corners and a soft shadow in Settings.
 
-The demo uses fictional sample content. Capture and mode shortcuts are configurable in **Settings → Keyboard Shortcuts**.
-
-<details>
-<summary>Cursor highlighting demo</summary>
-
-![Original cursor highlighting interaction](readmeStatic/cursor_highlight_demo.gif)
-
-</details>
+Both demos use fictional sample content. Capture and mode shortcuts are configurable in **Settings → Keyboard Shortcuts**.
 
 ## Download
 

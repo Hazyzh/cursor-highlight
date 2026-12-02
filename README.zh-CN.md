@@ -4,6 +4,17 @@
 
 原生 macOS 鼠标高亮、屏幕标注与截图工具。让屏幕共享、教学和演示中的鼠标更醒目，也能快速截取窗口或区域，添加标注后复制到剪贴板。
 
+**[下载 macOS 通用版](https://github.com/Hazyzh/cursor-highlight/releases/latest)** · Apple 芯片 / Intel · macOS 13+
+
+## 鼠标高亮演示
+
+![聚光圈跟随鼠标、调整大小和渐隐拖尾](readmeStatic/cursor_highlight_demo.gif)
+
+- **聚焦：** 按 **Option-X** 开始高亮，聚光圈跟随鼠标，点击仍可传递给其他应用。
+- **调节：** 按住 **Option** 滚动，调整聚光圈大小，突出局部细节或更大区域。
+- **跟随：** 可开启鼠标拖尾，帮助观众跟随移动；停下后拖尾自动淡出。
+- **结束：** 按 **Escape** 结束会话，应用继续留在菜单栏待用。
+
 ## 截图演示
 
 ![选择窗口、添加标注并复制截图](readmeStatic/screenshot_demo.gif)
@@ -13,14 +24,7 @@
 - **复制：** 点击 Copy、按 Enter 或双击选区，然后粘贴到其他应用。
 - **美化：** 可在 Settings 中开启紧凑白边、圆角和柔和阴影。
 
-动图使用虚构示例内容。截图和模式切换的快捷键均可在 **Settings → Keyboard Shortcuts** 配置。
-
-<details>
-<summary>鼠标高亮演示</summary>
-
-![原有鼠标高亮交互演示](readmeStatic/cursor_highlight_demo.gif)
-
-</details>
+两段动图均使用虚构示例内容。截图和模式切换的快捷键均可在 **Settings → Keyboard Shortcuts** 配置。
 
 ## 下载
 
