@@ -67,10 +67,13 @@ final class ScreenshotFeedback {
                     // Give the compositor one complete source frame before collecting the image.
                     try await Task.sleep(nanoseconds: 40_000_000)
                     guard !Task.isCancelled else { return }
-                    await NSAnimationContext.runAnimationGroup { animation in
-                        animation.duration = 0.28
-                        animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                        flight.animator().setFrame(destination, display: true)
+                    // Older AppKit SDKs lack actor annotations on the imported async overload.
+                    await withCheckedContinuation { (completion: CheckedContinuation<Void, Never>) in
+                        NSAnimationContext.runAnimationGroup({ animation in
+                            animation.duration = 0.28
+                            animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                            flight.animator().setFrame(destination, display: true)
+                        }, completionHandler: { completion.resume() })
                     }
                     guard !Task.isCancelled else { return }
                     flight.close()
